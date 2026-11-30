@@ -268,8 +268,7 @@ const DrawPage = ({
               onPaint={handlePaint}
               onStrokeEnd={endStroke}
               onFill={tool === DRAW_TOOL.FILL ? handleFill : undefined}
-              getShapeCells={isShapeTool(tool) ? SHAPE_CELLS[tool] : undefined}
-              onShape={handleShape}
+              shape={isShapeTool(tool) ? { getCells: SHAPE_CELLS[tool], onShape: handleShape } : undefined}
               isColorPickerOpen={isColorPickerOpen}
               onColorPickerDismiss={closeColorPicker}
             />

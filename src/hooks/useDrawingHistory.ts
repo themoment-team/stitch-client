@@ -54,8 +54,11 @@ const drawingReducer = (state: DrawingState, action: DrawingAction): DrawingStat
     }
 
     case "SHAPE": {
+      // 획이 열려 있지 않으면(끄는 도중 다른 손가락으로 되돌리기·초기화를 누른 경우 등) 칠하지 않음
+      // 그대로 칠하면 손을 뗄 때 되돌리기 기록이 남지 않아 한 번에 되돌릴 수 없음
+      const base = state.strokeBase;
+      if (!base) return state;
       // 끄는 동안 모양이 계속 바뀌므로, 매번 획을 시작하기 전 그림 위에 새 모양을 다시 그림
-      const base = state.strokeBase ?? state.current;
       // 펜처럼 빈 칸에만 칠함
       const targets = action.indices.filter((index) => base.pixels[index] === null);
       const nextPixels = [...base.pixels];

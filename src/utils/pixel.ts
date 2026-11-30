@@ -66,10 +66,14 @@ export const getRectCells = (from: Cell, to: Cell): Cell[] => {
   const bottom = Math.max(from.y, to.y);
   const cells: Cell[] = [];
 
-  for (let y = top; y <= bottom; y++) {
-    for (let x = left; x <= right; x++) {
-      if (x === left || x === right || y === top || y === bottom) cells.push({ x, y });
-    }
+  // 끄는 동안 칸이 바뀔 때마다 불리므로 안쪽은 훑지 않고 네 변만 돎. 한 줄짜리 사각형은 같은 칸을 두 번 넣지 않음
+  for (let x = left; x <= right; x++) {
+    cells.push({ x, y: top });
+    if (bottom !== top) cells.push({ x, y: bottom });
+  }
+  for (let y = top + 1; y < bottom; y++) {
+    cells.push({ x: left, y });
+    if (right !== left) cells.push({ x: right, y });
   }
   return cells;
 };
@@ -85,15 +89,26 @@ export const getEllipseCells = (from: Cell, to: Cell): Cell[] => {
   // 칸의 중심을 기준으로 재므로 반지름에 반 칸을 더해야 양 끝 칸까지 타원 안에 들어옴
   const radiusX = (right - left) / 2 + 0.5;
   const radiusY = (bottom - top) / 2 + 0.5;
-  const isInside = (x: number, y: number) =>
-    ((x - centerX) / radiusX) ** 2 + ((y - centerY) / radiusY) ** 2 <= 1;
+  // 끄는 동안 칸이 바뀔 때마다 불리므로 나눗셈 대신 미리 구한 역수를 곱함
+  const inverseX = 1 / (radiusX * radiusX);
+  const inverseY = 1 / (radiusY * radiusY);
+  const isInside = (dx: number, dy: number) => dx * dx * inverseX + dy * dy * inverseY <= 1;
 
   // 타원 안의 칸 중 상하좌우 이웃이 하나라도 바깥인 칸을 테두리로 봐 끊김 없는 선이 되게 함
   const cells: Cell[] = [];
   for (let y = top; y <= bottom; y++) {
+    const dy = y - centerY;
     for (let x = left; x <= right; x++) {
-      if (!isInside(x, y)) continue;
-      const isEdge = !isInside(x - 1, y) || !isInside(x + 1, y) || !isInside(x, y - 1) || !isInside(x, y + 1);
+      const dx = x - centerX;
+      if (!isInside(dx, dy)) continue;
+      // 사각형 가장자리 칸의 바깥 이웃은 반지름보다 멀어 늘 타원 밖이므로 이웃을 따지지 않고 테두리로 봄
+      const isRectEdge = x === left || x === right || y === top || y === bottom;
+      const isEdge =
+        isRectEdge ||
+        !isInside(dx - 1, dy) ||
+        !isInside(dx + 1, dy) ||
+        !isInside(dx, dy - 1) ||
+        !isInside(dx, dy + 1);
       if (isEdge) cells.push({ x, y });
     }
   }

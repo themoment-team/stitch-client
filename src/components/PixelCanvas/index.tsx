@@ -2,6 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import type { Drawing, Pixels } from "@/types";
 import { type Cell, getLineCells } from "@/utils";
 
+/** 도형 그리기에 필요한 두 가지. 하나만 넘겨 획만 열리고 칠해지지 않는 일이 없도록 한 쌍으로 받음 */
+export interface CanvasShape {
+  /** 누른 칸에서 지금 칸까지 칠할 칸 목록 (직선·사각형·원) */
+  getCells: (from: Cell, to: Cell) => Cell[];
+  /** 끄는 동안 모양이 바뀔 때마다 지금 모양의 칸 목록으로 불림 */
+  onShape: (indices: number[]) => void;
+}
+
 interface PixelCanvasProps {
   drawing: Drawing;
   /** 따라 그릴 수 있게 연하게 깔아 두는 도안. 그림(drawing)에는 포함되지 않음 */
@@ -12,10 +20,8 @@ interface PixelCanvasProps {
   onStrokeEnd: () => void;
   /** 지정하면 획 대신 누른 칸에서 채우기만 함 */
   onFill?: (index: number) => void;
-  /** 지정하면 획 대신, 누른 칸에서 지금 칸까지 이 함수가 돌려준 모양을 그림 (직선·사각형·원) */
-  getShapeCells?: (from: Cell, to: Cell) => Cell[];
-  /** 도형을 끄는 동안 모양이 바뀔 때마다 지금 모양의 칸 목록으로 불림 */
-  onShape?: (indices: number[]) => void;
+  /** 지정하면 획 대신, 누른 칸에서 끌어 놓은 칸까지 도형을 그림 */
+  shape?: CanvasShape;
   /** 브라우저 기본 색상 선택기가 열려 있는지. 열려 있는 동안 누른 칸은 칠하지 않음 */
   isColorPickerOpen?: boolean;
   /** 선택기가 열려 있는 동안 캔버스를 눌렀을 때. 그 클릭으로 선택기는 닫힌 것으로 봄 */
@@ -34,8 +40,7 @@ const PixelCanvas = ({
   onPaint,
   onStrokeEnd,
   onFill,
-  getShapeCells,
-  onShape,
+  shape,
   isColorPickerOpen = false,
   onColorPickerDismiss,
 }: PixelCanvasProps) => {
@@ -96,23 +101,33 @@ const PixelCanvas = ({
 
   const toIndex = ({ x, y }: Cell) => y * size + x;
 
-  /** 포인터 위치의 칸. 캔버스 밖이면 null이고, clamp면 가장 가까운 가장자리 칸 */
-  const getCell = (event: React.PointerEvent<HTMLCanvasElement>, clamp = false): Cell | null => {
+  /** 포인터 위치의 칸 좌표. 캔버스 밖이면 범위를 벗어난 값 */
+  const getRawCell = (event: React.PointerEvent<HTMLCanvasElement>): Cell => {
     const rect = event.currentTarget.getBoundingClientRect();
-    const x = Math.floor(((event.clientX - rect.left) / rect.width) * size);
-    const y = Math.floor(((event.clientY - rect.top) / rect.height) * size);
-    if (clamp) {
-      const limit = (value: number) => Math.min(Math.max(value, 0), size - 1);
-      return { x: limit(x), y: limit(y) };
-    }
+    return {
+      x: Math.floor(((event.clientX - rect.left) / rect.width) * size),
+      y: Math.floor(((event.clientY - rect.top) / rect.height) * size),
+    };
+  };
+
+  /** 포인터 위치의 칸. 캔버스 밖이면 null */
+  const getCell = (event: React.PointerEvent<HTMLCanvasElement>): Cell | null => {
+    const { x, y } = getRawCell(event);
     if (x < 0 || y < 0 || x >= size || y >= size) return null;
     return { x, y };
   };
 
+  /** 포인터 위치와 가장 가까운 캔버스 안의 칸. 캔버스 밖이면 가장자리 칸 */
+  const getClampedCell = (event: React.PointerEvent<HTMLCanvasElement>): Cell => {
+    const { x, y } = getRawCell(event);
+    const limit = (value: number) => Math.min(Math.max(value, 0), size - 1);
+    return { x: limit(x), y: limit(y) };
+  };
+
   const drawShape = (to: Cell) => {
     const from = shapeStartRef.current;
-    if (!from || !getShapeCells || !onShape) return;
-    onShape(getShapeCells(from, to).map(toIndex));
+    if (!from || !shape) return;
+    shape.onShape(shape.getCells(from, to).map(toIndex));
   };
 
   const endStroke = () => {
@@ -150,7 +165,7 @@ const PixelCanvas = ({
     activePointerTypeRef.current = event.pointerType;
     lastCellRef.current = cell;
     onStrokeStart();
-    if (getShapeCells) {
+    if (shape) {
       shapeStartRef.current = cell;
       drawShape(cell);
       return;
@@ -167,9 +182,9 @@ const PixelCanvas = ({
 
     // 도형은 캔버스 밖으로 끌어도 가장자리까지 그려지도록 가장 가까운 칸을 씀
     if (shapeStartRef.current) {
-      const cell = getCell(event, true);
+      const cell = getClampedCell(event);
       const lastCell = lastCellRef.current;
-      if (!cell || (lastCell && lastCell.x === cell.x && lastCell.y === cell.y)) return;
+      if (lastCell && lastCell.x === cell.x && lastCell.y === cell.y) return;
       lastCellRef.current = cell;
       drawShape(cell);
       return;
