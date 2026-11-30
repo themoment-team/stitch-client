@@ -58,6 +58,48 @@ export const getLineCells = (from: Cell, to: Cell): Cell[] => {
   return cells;
 };
 
+/** 두 칸을 마주 보는 꼭짓점으로 하는 사각형의 테두리 칸 목록 */
+export const getRectCells = (from: Cell, to: Cell): Cell[] => {
+  const left = Math.min(from.x, to.x);
+  const right = Math.max(from.x, to.x);
+  const top = Math.min(from.y, to.y);
+  const bottom = Math.max(from.y, to.y);
+  const cells: Cell[] = [];
+
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
+      if (x === left || x === right || y === top || y === bottom) cells.push({ x, y });
+    }
+  }
+  return cells;
+};
+
+/** 두 칸을 마주 보는 꼭짓점으로 하는 사각형 안에 꽉 차게 들어가는 타원(원)의 테두리 칸 목록 */
+export const getEllipseCells = (from: Cell, to: Cell): Cell[] => {
+  const left = Math.min(from.x, to.x);
+  const right = Math.max(from.x, to.x);
+  const top = Math.min(from.y, to.y);
+  const bottom = Math.max(from.y, to.y);
+  const centerX = (left + right) / 2;
+  const centerY = (top + bottom) / 2;
+  // 칸의 중심을 기준으로 재므로 반지름에 반 칸을 더해야 양 끝 칸까지 타원 안에 들어옴
+  const radiusX = (right - left) / 2 + 0.5;
+  const radiusY = (bottom - top) / 2 + 0.5;
+  const isInside = (x: number, y: number) =>
+    ((x - centerX) / radiusX) ** 2 + ((y - centerY) / radiusY) ** 2 <= 1;
+
+  // 타원 안의 칸 중 상하좌우 이웃이 하나라도 바깥인 칸을 테두리로 봐 끊김 없는 선이 되게 함
+  const cells: Cell[] = [];
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
+      if (!isInside(x, y)) continue;
+      const isEdge = !isInside(x - 1, y) || !isInside(x + 1, y) || !isInside(x, y - 1) || !isInside(x, y + 1);
+      if (isEdge) cells.push({ x, y });
+    }
+  }
+  return cells;
+};
+
 /**
  * 서로 이만큼 가까운 색은 같은 색으로 보고 하나만 남김
  * AI 도안·이미지 변환은 칸마다 평균 색을 쓰므로 경계 칸에서 눈으로는 구분되지 않는 비슷한 색이 여러 개 생김

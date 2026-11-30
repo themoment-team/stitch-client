@@ -12,6 +12,10 @@ interface PixelCanvasProps {
   onStrokeEnd: () => void;
   /** 지정하면 획 대신 누른 칸에서 채우기만 함 */
   onFill?: (index: number) => void;
+  /** 지정하면 획 대신, 누른 칸에서 지금 칸까지 이 함수가 돌려준 모양을 그림 (직선·사각형·원) */
+  getShapeCells?: (from: Cell, to: Cell) => Cell[];
+  /** 도형을 끄는 동안 모양이 바뀔 때마다 지금 모양의 칸 목록으로 불림 */
+  onShape?: (indices: number[]) => void;
   /** 브라우저 기본 색상 선택기가 열려 있는지. 열려 있는 동안 누른 칸은 칠하지 않음 */
   isColorPickerOpen?: boolean;
   /** 선택기가 열려 있는 동안 캔버스를 눌렀을 때. 그 클릭으로 선택기는 닫힌 것으로 봄 */
@@ -30,6 +34,8 @@ const PixelCanvas = ({
   onPaint,
   onStrokeEnd,
   onFill,
+  getShapeCells,
+  onShape,
   isColorPickerOpen = false,
   onColorPickerDismiss,
 }: PixelCanvasProps) => {
@@ -38,6 +44,8 @@ const PixelCanvas = ({
   const activePointerIdRef = useRef<number | null>(null);
   const activePointerTypeRef = useRef<string | null>(null);
   const lastCellRef = useRef<Cell | null>(null);
+  // 도형을 그리기 시작한 칸
+  const shapeStartRef = useRef<Cell | null>(null);
   // 캔버스 해상도를 실제 표시 크기 × 기기 픽셀 비율에 맞춰 격자선이 선명하게 보이도록 함
   const [resolution, setResolution] = useState(DEFAULT_RESOLUTION);
   const { size, pixels } = drawing;
@@ -88,13 +96,23 @@ const PixelCanvas = ({
 
   const toIndex = ({ x, y }: Cell) => y * size + x;
 
-  /** 포인터 위치의 칸. 캔버스 밖이면 null */
-  const getCell = (event: React.PointerEvent<HTMLCanvasElement>): Cell | null => {
+  /** 포인터 위치의 칸. 캔버스 밖이면 null이고, clamp면 가장 가까운 가장자리 칸 */
+  const getCell = (event: React.PointerEvent<HTMLCanvasElement>, clamp = false): Cell | null => {
     const rect = event.currentTarget.getBoundingClientRect();
     const x = Math.floor(((event.clientX - rect.left) / rect.width) * size);
     const y = Math.floor(((event.clientY - rect.top) / rect.height) * size);
+    if (clamp) {
+      const limit = (value: number) => Math.min(Math.max(value, 0), size - 1);
+      return { x: limit(x), y: limit(y) };
+    }
     if (x < 0 || y < 0 || x >= size || y >= size) return null;
     return { x, y };
+  };
+
+  const drawShape = (to: Cell) => {
+    const from = shapeStartRef.current;
+    if (!from || !getShapeCells || !onShape) return;
+    onShape(getShapeCells(from, to).map(toIndex));
   };
 
   const endStroke = () => {
@@ -102,6 +120,7 @@ const PixelCanvas = ({
     activePointerIdRef.current = null;
     activePointerTypeRef.current = null;
     lastCellRef.current = null;
+    shapeStartRef.current = null;
     onStrokeEnd();
   };
 
@@ -131,6 +150,11 @@ const PixelCanvas = ({
     activePointerTypeRef.current = event.pointerType;
     lastCellRef.current = cell;
     onStrokeStart();
+    if (getShapeCells) {
+      shapeStartRef.current = cell;
+      drawShape(cell);
+      return;
+    }
     onPaint([toIndex(cell)]);
   };
 
@@ -138,6 +162,16 @@ const PixelCanvas = ({
     if (event.pointerId !== activePointerIdRef.current) return;
     if (disabled) {
       endStroke();
+      return;
+    }
+
+    // 도형은 캔버스 밖으로 끌어도 가장자리까지 그려지도록 가장 가까운 칸을 씀
+    if (shapeStartRef.current) {
+      const cell = getCell(event, true);
+      const lastCell = lastCellRef.current;
+      if (!cell || (lastCell && lastCell.x === cell.x && lastCell.y === cell.y)) return;
+      lastCellRef.current = cell;
+      drawShape(cell);
       return;
     }
 

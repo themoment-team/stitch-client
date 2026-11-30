@@ -15,6 +15,7 @@ interface DrawingState {
 type DrawingAction =
   | { type: "STROKE_START" }
   | { type: "PAINT"; indices: number[]; color: string | null }
+  | { type: "SHAPE"; indices: number[]; color: string }
   | { type: "STROKE_END" }
   | { type: "FILL"; index: number; color: string }
   | { type: "UNDO" }
@@ -50,6 +51,19 @@ const drawingReducer = (state: DrawingState, action: DrawingAction): DrawingStat
         nextPixels[index] = action.color;
       });
       return { ...state, current: { ...state.current, pixels: nextPixels } };
+    }
+
+    case "SHAPE": {
+      // 끄는 동안 모양이 계속 바뀌므로, 매번 획을 시작하기 전 그림 위에 새 모양을 다시 그림
+      const base = state.strokeBase ?? state.current;
+      // 펜처럼 빈 칸에만 칠함
+      const targets = action.indices.filter((index) => base.pixels[index] === null);
+      const nextPixels = [...base.pixels];
+      targets.forEach((index) => {
+        nextPixels[index] = action.color;
+      });
+      // 칠할 칸이 없으면 시작 전 그림을 그대로 두어, 손을 뗐을 때 되돌리기 기록에도 남지 않게 함
+      return { ...state, current: targets.length === 0 ? base : { ...base, pixels: nextPixels } };
     }
 
     case "STROKE_END": {
@@ -137,6 +151,8 @@ export const useDrawingHistory = (initialDrawing: Drawing) => {
     canUndo: state.history.length > 0,
     startStroke: () => dispatch({ type: "STROKE_START" }),
     paint: (indices: number[], color: string | null) => dispatch({ type: "PAINT", indices, color }),
+    /** 진행 중인 획을 시작 전 그림 위에 그린 도형으로 바꿈 */
+    drawShape: (indices: number[], color: string) => dispatch({ type: "SHAPE", indices, color }),
     endStroke: () => dispatch({ type: "STROKE_END" }),
     fill: (index: number, color: string) => dispatch({ type: "FILL", index, color }),
     undo: () => dispatch({ type: "UNDO" }),
