@@ -36,8 +36,8 @@ import {
   SMALL_SECONDARY_BUTTON_STYLES,
 } from "@/constants";
 import { useCountdown, useDrawingHistory, useImageDrop } from "@/hooks";
-import { DRAW_TOOL, type Drawing, type DrawTool, STEP } from "@/types";
-import { getMainColors, isEmptyPixels } from "@/utils";
+import { DRAW_TOOL, type Drawing, type DrawTool, type ShapeTool, STEP } from "@/types";
+import { type Cell, getEllipseCells, getLineCells, getMainColors, getRectCells, isEmptyPixels } from "@/utils";
 
 interface DrawPageProps {
   /** 제한 시간이 끝나는 시각(타임스탬프). 이전으로 갔다 와도 이어서 흐름. 시작 전이면 null */
@@ -63,6 +63,15 @@ const SEARCH_WINDOW_WIDTH_RATIO = 0.4;
 /** 검색할 때마다 창이 쌓이지 않도록 같은 이름의 창을 다시 씀 */
 const SEARCH_WINDOW_NAME = "stitch-image-search";
 
+/** 도형 도구마다 누른 칸에서 끌어 놓은 칸까지 칠할 칸을 구하는 방법 */
+const SHAPE_CELLS: Record<ShapeTool, (from: Cell, to: Cell) => Cell[]> = {
+  [DRAW_TOOL.LINE]: getLineCells,
+  [DRAW_TOOL.RECT]: getRectCells,
+  [DRAW_TOOL.ELLIPSE]: getEllipseCells,
+};
+
+const isShapeTool = (tool: DrawTool): tool is ShapeTool => tool in SHAPE_CELLS;
+
 const inputStyles =
   "min-w-0 flex-1 rounded-2xl bg-background px-4 py-3 text-sm font-medium text-ink shadow-[3px_3px_6px_var(--neu-dark),-3px_-3px_6px_var(--neu-light)] outline-none placeholder:font-normal placeholder:text-subtle focus-visible:ring-2 focus-visible:ring-(--accent-dark) disabled:opacity-40";
 
@@ -76,7 +85,7 @@ const DrawPage = ({
   onBack,
   onNext,
 }: DrawPageProps) => {
-  const { drawing, canUndo, startStroke, paint, endStroke, fill, undo, reset } = useDrawingHistory(initialDrawing);
+  const { drawing, canUndo, startStroke, paint, drawShape, endStroke, fill, undo, reset } = useDrawingHistory(initialDrawing);
   const { remaining, isOver } = useCountdown(endAt, DRAW_TIME_LIMIT);
   const [tool, setTool] = useState<DrawTool>(DRAW_TOOL.PEN);
   const [color, setColor] = useState(PALETTE[0]);
@@ -142,9 +151,13 @@ const DrawPage = ({
     fill(index, color);
   };
 
+  const handleShape = (indices: number[]) => {
+    drawShape(indices, color);
+  };
+
   const handleColorChange = (nextColor: string) => {
     setColor(nextColor);
-    // 채우기 중에는 도구를 유지하고, 지우개일 때만 펜으로 바꿈
+    // 채우기·도형 중에는 도구를 유지하고, 지우개일 때만 펜으로 바꿈
     if (tool === DRAW_TOOL.ERASER) setTool(DRAW_TOOL.PEN);
   };
 
@@ -255,6 +268,7 @@ const DrawPage = ({
               onPaint={handlePaint}
               onStrokeEnd={endStroke}
               onFill={tool === DRAW_TOOL.FILL ? handleFill : undefined}
+              shape={isShapeTool(tool) ? { getCells: SHAPE_CELLS[tool], onShape: handleShape } : undefined}
               isColorPickerOpen={isColorPickerOpen}
               onColorPickerDismiss={closeColorPicker}
             />
@@ -325,12 +339,33 @@ const DrawPage = ({
                 active={tool === DRAW_TOOL.FILL}
                 disabled={isLocked}
               />
+              <ToolButton
+                label="직선"
+                icon="line"
+                onClick={() => setTool(DRAW_TOOL.LINE)}
+                active={tool === DRAW_TOOL.LINE}
+                disabled={isLocked}
+              />
+              <ToolButton
+                label="사각형"
+                icon="square"
+                onClick={() => setTool(DRAW_TOOL.RECT)}
+                active={tool === DRAW_TOOL.RECT}
+                disabled={isLocked}
+              />
+              <ToolButton
+                label="원"
+                icon="circle"
+                onClick={() => setTool(DRAW_TOOL.ELLIPSE)}
+                active={tool === DRAW_TOOL.ELLIPSE}
+                disabled={isLocked}
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <ToolButton label="되돌리기" icon="undo" onClick={undo} disabled={isLocked || !canUndo} />
               <ToolButton label="초기화" icon="reset" onClick={reset} disabled={isLocked || isEmpty} />
             </div>
-            {/* 펜·채우기는 빈 칸에만 칠해지므로, 색을 바꾸는 방법을 미리 알려 줌 */}
+            {/* 펜·채우기·도형은 빈 칸에만 칠해지므로, 색을 바꾸는 방법을 미리 알려 줌 */}
             <p className="text-xs font-medium text-subtle">
               이미 칠한 칸은 지우개로 지운 뒤 다시 칠할 수 있어요
             </p>
