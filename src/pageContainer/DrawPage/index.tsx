@@ -378,6 +378,7 @@ const DrawPage = ({
               onChange={handleColorChange}
               suggestedColors={guideColors}
               suggestedLabel="도안 색상"
+              suggestedSource={guide}
               disabled={isLocked}
               onPickerOpenChange={setIsColorPickerOpen}
             />
