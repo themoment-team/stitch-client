@@ -77,14 +77,18 @@ const SizePage = ({ initialSize, endAt, hasWork, onBack, onNext }: SizePageProps
 
           <ToolButton label="선 모두 지우기" icon="reset" onClick={resetAll} />
 
-          {/* 사용법은 부스에서 직접 설명하므로, 화면에는 그림을 잃을 수 있는 경고만 남김 */}
+          {/* 사용법은 부스에서 직접 설명하므로 길게 안내하지 않음
+              다만 직원 없이 혼자 쓰는 사람이 여기서 그은 선이 사라진다고 놀라지 않도록 한 줄은 남김 */}
+          <p className="text-xs text-subtle">여기서 그은 선은 연습용이라 다음 단계에 남지 않아요.</p>
+
+          {/* 그림을 잃을 수 있는 경우의 경고. 해당 없으면 비어 있다가 생길 때 바로 읽히도록 영역은 늘 둠 */}
           <div className="flex flex-col gap-2 text-sm font-medium" role="status">
-            {isSizeLocked ? (
+            {isOver && (
               <p className="text-danger">
-                시간이 끝났어요. 그리던 {initialSize}×{initialSize} 크기로 다음 단계로 넘어가주세요.
+                {isSizeLocked
+                  ? `시간이 끝났어요. 그리던 ${initialSize}×${initialSize} 크기로 다음 단계로 넘어가주세요.`
+                  : "시간이 끝났어요. 다음 단계로 넘어가주세요."}
               </p>
-            ) : (
-              isOver && <p className="text-danger">시간이 끝났어요. 다음 단계로 넘어가주세요.</p>
             )}
             {willDiscardWork && <p className="text-danger">크기를 바꾸면 그리던 그림과 도안이 지워져요.</p>}
           </div>
