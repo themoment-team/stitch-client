@@ -229,17 +229,11 @@ const findSubjectArea = (image: ImageBitmap): Area => {
  * 사용자가 고른 사진·그림을 size × size 도트 그림으로 변환
  * AI 결과와 달리 배경이 꽉 차 있고 색이 많으므로, 배경을 비우고 색 수를 줄여 도트 그림처럼 만듦
  * 검색 이미지는 대상 주변 여백이 넓은 경우가 많아, 먼저 대상을 찾아 그 부분만 격자에 꽉 차게 담음
- * 계산이 무거워 화면이 멈추지 않도록 Web Worker에서 부르며, 그래서 DOM 없이 동작함
+ * 계산이 무거워 화면이 멈추지 않도록 Web Worker에서만 부름. 그래서 DOM 없이 동작하고, @/utils로 내보내지 않음
  */
-export const photoToPixels = async (blob: Blob, size: GridSize): Promise<Pixels> => {
-  const image = await createImageBitmap(blob);
-  let sampled: ReturnType<typeof sampleCells>;
-  try {
-    if (!image.width || !image.height) throw new Error("이미지 크기를 알 수 없습니다.");
-    sampled = sampleCells(image, size, findSubjectArea(image));
-  } finally {
-    image.close();
-  }
+export const photoToPixels = (image: ImageBitmap, size: GridSize): Pixels => {
+  if (!image.width || !image.height) throw new Error("이미지 크기를 알 수 없습니다.");
+  const sampled = sampleCells(image, size, findSubjectArea(image));
   const cells = sampled.hasTransparency ? sampled.cells : removeBackground(sampled.cells, size);
 
   const filled = cells.flatMap((color, index) => (color ? [index] : []));
