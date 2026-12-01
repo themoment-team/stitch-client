@@ -1,6 +1,5 @@
 import type { GridSize, Pixels } from "@/types";
 import { colorDistance, type RGB } from "./color";
-import { loadImage } from "./imageToPixels";
 
 /** 한 칸을 몇 배로 크게 그려 칸 안의 대표 색을 고를지 */
 const SAMPLE_SCALE = 8;
@@ -63,7 +62,7 @@ interface Area {
  * 이미지의 area 부분을 비율을 유지한 채 정사각형 격자 가운데에 맞추고 칸마다 대표 색을 고름
  * 이미지 바깥(위아래·양옆 여백)과 투명한 칸은 null
  */
-const sampleCells = (image: HTMLImageElement, size: number, area: Area) => {
+const sampleCells = (image: ImageBitmap, size: number, area: Area) => {
   const renderSize = size * SAMPLE_SCALE;
   const scale = Math.min(renderSize / area.width, renderSize / area.height);
   const drawWidth = area.width * scale;
@@ -71,9 +70,8 @@ const sampleCells = (image: HTMLImageElement, size: number, area: Area) => {
   const left = (renderSize - drawWidth) / 2;
   const top = (renderSize - drawHeight) / 2;
 
-  const canvas = document.createElement("canvas");
-  canvas.width = renderSize;
-  canvas.height = renderSize;
+  // Web Worker에서도 돌 수 있도록 DOM 캔버스 대신 OffscreenCanvas를 씀
+  const canvas = new OffscreenCanvas(renderSize, renderSize);
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw new Error("캔버스를 사용할 수 없습니다.");
   context.imageSmoothingQuality = "high";
@@ -202,8 +200,8 @@ const quantize = (colors: RGB[], count: number): RGB[] => {
 };
 
 /** 배경을 비운 뒤 남는 칸들(대상)을 찾아 원본 이미지에서의 영역으로 돌려줌. 대상을 못 찾으면 이미지 전체 */
-const findSubjectArea = (image: HTMLImageElement): Area => {
-  const { naturalWidth: width, naturalHeight: height } = image;
+const findSubjectArea = (image: ImageBitmap): Area => {
+  const { width, height } = image;
   const whole = { x: 0, y: 0, width, height };
   const sampled = sampleCells(image, LOCATE_SIZE, whole);
   const cells = sampled.hasTransparency ? sampled.cells : removeBackground(sampled.cells, LOCATE_SIZE);
@@ -231,12 +229,17 @@ const findSubjectArea = (image: HTMLImageElement): Area => {
  * 사용자가 고른 사진·그림을 size × size 도트 그림으로 변환
  * AI 결과와 달리 배경이 꽉 차 있고 색이 많으므로, 배경을 비우고 색 수를 줄여 도트 그림처럼 만듦
  * 검색 이미지는 대상 주변 여백이 넓은 경우가 많아, 먼저 대상을 찾아 그 부분만 격자에 꽉 차게 담음
+ * 계산이 무거워 화면이 멈추지 않도록 Web Worker에서 부르며, 그래서 DOM 없이 동작함
  */
-export const photoToPixels = async (src: string, size: GridSize): Promise<Pixels> => {
-  const image = await loadImage(src);
-  if (!image.naturalWidth || !image.naturalHeight) throw new Error("이미지 크기를 알 수 없습니다.");
-
-  const sampled = sampleCells(image, size, findSubjectArea(image));
+export const photoToPixels = async (blob: Blob, size: GridSize): Promise<Pixels> => {
+  const image = await createImageBitmap(blob);
+  let sampled: ReturnType<typeof sampleCells>;
+  try {
+    if (!image.width || !image.height) throw new Error("이미지 크기를 알 수 없습니다.");
+    sampled = sampleCells(image, size, findSubjectArea(image));
+  } finally {
+    image.close();
+  }
   const cells = sampled.hasTransparency ? sampled.cells : removeBackground(sampled.cells, size);
 
   const filled = cells.flatMap((color, index) => (color ? [index] : []));
