@@ -13,6 +13,12 @@ export const IMAGE_URL_MAX_LENGTH = 4096;
  */
 export const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
 
+/**
+ * AI에 보낼 사진의 한 변 최대 길이(px). 결국 16~64칸으로 다시 그리므로 이 정도면 대상을 알아보기에 충분하고,
+ * 원본을 그대로 보내면 요청이 커지고 입력 토큰 비용도 늘어남
+ */
+export const AI_IMAGE_INPUT_MAX_SIZE = 512;
+
 /** 구글 이미지 검색 결과 주소. 행사장에서 누구나 쓰는 화면이므로 세이프서치를 켜 둠 */
 export const getImageSearchUrl = (keyword: string) =>
   `https://www.google.com/search?udm=2&safe=active&q=${encodeURIComponent(keyword)}`;
