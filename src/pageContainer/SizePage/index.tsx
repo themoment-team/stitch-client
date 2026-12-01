@@ -43,7 +43,6 @@ const SizePage = ({ initialSize, endAt, hasWork, onBack, onNext }: SizePageProps
       <StepHeader
         current={getStepNumber(STEP.SIZE)}
         title="캔버스 크기를 골라주세요"
-        description="크기를 바꿔가며 선을 그어보고, 마음에 드는 크기로 시작하세요."
         onBack={onBack}
         aside={<Timer remaining={remaining} paused={!isStarted} />}
       />
@@ -74,29 +73,21 @@ const SizePage = ({ initialSize, endAt, hasWork, onBack, onNext }: SizePageProps
                 />
               ))}
             </div>
-            <p className="text-xs text-subtle">칸이 많을수록 세밀하게 그릴 수 있지만, 채워야 할 칸도 많아져요.</p>
           </fieldset>
 
-          <div className="flex flex-col gap-3">
-            <ToolButton label="선 모두 지우기" icon="reset" onClick={resetAll} />
-            <p className="text-xs text-subtle">
-              검은색 펜으로 자유롭게 그어보세요. 크기마다 그은 선은 따로 남고, 모두 지우기를 누르면 전부 지워져요.
-              여기서 그은 선은 연습용이라 그림에 남지 않아요.
-            </p>
-          </div>
+          <ToolButton label="선 모두 지우기" icon="reset" onClick={resetAll} />
 
+          {/* 사용법은 부스에서 직접 설명하므로 길게 안내하지 않음
+              다만 직원 없이 혼자 쓰는 사람이 여기서 그은 선이 사라진다고 놀라지 않도록 한 줄은 남김 */}
+          <p className="text-xs text-subtle">여기서 그은 선은 연습용이라 다음 단계에 남지 않아요.</p>
+
+          {/* 그림을 잃을 수 있는 경우의 경고. 해당 없으면 비어 있다가 생길 때 바로 읽히도록 영역은 늘 둠 */}
           <div className="flex flex-col gap-2 text-sm font-medium" role="status">
-            {isSizeLocked ? (
+            {isOver && (
               <p className="text-danger">
-                시간이 끝났어요. 그리던 {initialSize}×{initialSize} 크기로 다음 단계로 넘어가주세요.
-              </p>
-            ) : isOver ? (
-              <p className="text-danger">시간이 끝났어요. 다음 단계로 넘어가주세요.</p>
-            ) : isStarted ? (
-              <p className="text-muted">그리기 시간은 계속 흐르고 있어요.</p>
-            ) : (
-              <p className="text-muted">
-                이 단계에서는 시간이 흐르지 않아요. 그리기 단계에서 타이머를 시작하면 {DRAW_TIME_LIMIT / 60}분이 흘러요.
+                {isSizeLocked
+                  ? `시간이 끝났어요. 그리던 ${initialSize}×${initialSize} 크기로 다음 단계로 넘어가주세요.`
+                  : "시간이 끝났어요. 다음 단계로 넘어가주세요."}
               </p>
             )}
             {willDiscardWork && <p className="text-danger">크기를 바꾸면 그리던 그림과 도안이 지워져요.</p>}
