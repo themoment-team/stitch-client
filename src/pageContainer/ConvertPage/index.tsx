@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { AIBlockedError, convertDrawing, RateLimitError } from "@/apis";
 import { Icon, PixelPreview, StepButton, StepCard, StepHeader } from "@/components";
 import { AI_CONVERT_LIMIT, getStepNumber, PRIMARY_BUTTON_STYLES, SECONDARY_BUTTON_STYLES } from "@/constants";
-import { type ConvertChoice, type ConvertSnapshot, type Drawing, type Pixels, STEP } from "@/types";
+import { type ConvertChoice, type ConvertSnapshot, type Drawing, STEP } from "@/types";
 import { isEmptyPixels } from "@/utils";
 
 interface ConvertPageProps {
@@ -82,7 +82,7 @@ const ConvertPage = ({
   onNext,
 }: ConvertPageProps) => {
   // AI가 다듬은 결과. 다시 다듬을 때마다 쌓이고, 사용자는 내 그림을 포함해 그중 하나를 고름
-  const [results, setResults] = useState<Pixels[]>(initialSnapshot?.results ?? []);
+  const [results, setResults] = useState<Drawing[]>(initialSnapshot?.results ?? []);
   const [choice, setChoice] = useState<ConvertChoice>(() =>
     getInitialChoice(initialSnapshot, guide, isEmptyPixels(drawing.pixels)),
   );
@@ -90,11 +90,16 @@ const ConvertPage = ({
   // 화면이 갱신되기 전에 버튼을 연달아 눌러도 요청이 한 번만 가도록 막음 (비용·횟수 중복 방지)
   const isRequestingRef = useRef(false);
 
+  // 지금 고른 그림. AI로 다듬을 때도, 다음 단계로 넘길 때도 이 그림을 씀
+  // 도안은 그림판 크기와 다를 수 있으므로 도안 크기 그대로 둠
+  const selectedDrawing: Drawing =
+    choice === "guide" ? (guide ?? drawing) : choice === "original" ? drawing : (results[choice] ?? drawing);
+
   const hasResult = results.length > 0;
   const isLoading = status === "loading";
-  // 시간이 끝나 빈 그림으로 넘어온 경우 다듬을 게 없으므로 비용이 들지 않게 막음
-  const isEmptyDrawing = isEmptyPixels(drawing.pixels);
-  const canConvert = convertRemaining > 0 && !isLoading && !isEmptyDrawing;
+  // 시간이 끝나 빈 그림으로 넘어온 경우처럼 다듬을 게 없으면 비용이 들지 않게 막음
+  const isEmptySelected = isEmptyPixels(selectedDrawing.pixels);
+  const canConvert = convertRemaining > 0 && !isLoading && !isEmptySelected;
   // 아직 결과가 없거나 다듬는 중이면 빈 카드 자리를 하나 더 보여줌
   const showPendingCard = !hasResult || isLoading;
   const cardCount = 1 + (guide ? 1 : 0) + results.length + (showPendingCard ? 1 : 0);
@@ -107,12 +112,13 @@ const ConvertPage = ({
     isRequestingRef.current = true;
     setStatus("loading");
     try {
-      const pixels = await convertDrawing(drawing);
+      // 내 그림뿐 아니라 고른 도안이나 앞서 다듬은 결과도 다시 다듬을 수 있음
+      const pixels = await convertDrawing(selectedDrawing);
       // 실패한 요청은 차감하지 않고, 성공해서 비용이 든 경우에만 횟수를 씀
       onConverted();
       // 새 결과를 바로 선택해 보여줌 (다듬는 중에는 결과가 바뀌지 않으므로 현재 개수가 새 순번)
       setChoice(results.length);
-      setResults((prev) => [...prev, pixels]);
+      setResults((prev) => [...prev, { size: selectedDrawing.size, pixels }]);
       setStatus("idle");
     } catch (error) {
       if (error instanceof AIBlockedError) setStatus("blocked");
@@ -124,14 +130,7 @@ const ConvertPage = ({
   };
 
   const handleNext = () => {
-    const snapshot = { results, choice };
-    // 도안은 그림판 크기와 다를 수 있으므로 도안 크기 그대로 넘김
-    if (choice === "guide" && guide) {
-      onNext(guide, snapshot);
-      return;
-    }
-    const pixels = typeof choice === "number" ? (results[choice] ?? drawing.pixels) : drawing.pixels;
-    onNext({ size: drawing.size, pixels }, snapshot);
+    onNext(selectedDrawing, { results, choice });
   };
 
   return (
@@ -143,7 +142,7 @@ const ConvertPage = ({
           hasResult
             ? "내 그림과 AI가 다듬은 그림을 비교하고 마음에 드는 걸 골라주세요."
             : guide
-              ? "내 그림과 AI 도안 중 출력할 그림을 고르거나, AI로 내 그림을 다듬어보세요."
+              ? "내 그림과 AI 도안 중 출력할 그림을 고르거나, 고른 그림을 AI로 다듬어보세요."
               : "원하면 AI가 내 그림을 더 깔끔하게 다듬어줘요."
         }
         onBack={() => onBack({ results, choice })}
@@ -170,7 +169,7 @@ const ConvertPage = ({
           </ChoiceCard>
         )}
 
-        {results.map((pixels, index) => (
+        {results.map((result, index) => (
           <ChoiceCard
             key={index}
             title={`AI 다듬기 ${index + 1}`}
@@ -180,7 +179,7 @@ const ConvertPage = ({
             disabled={isLoading}
             onSelect={() => setChoice(index)}
           >
-            <PixelPreview drawing={{ size: drawing.size, pixels }} label={`AI가 다듬은 그림 ${index + 1}`} />
+            <PixelPreview drawing={result} label={`AI가 다듬은 그림 ${index + 1}`} />
           </ChoiceCard>
         ))}
 
@@ -244,19 +243,19 @@ const ConvertPage = ({
         <span className="text-xs font-medium text-subtle">
           AI로 다듬기 {convertRemaining}/{AI_CONVERT_LIMIT}회 남음
         </span>
-        {isEmptyDrawing && (
+        {isEmptySelected && (
           <p className="text-xs font-medium text-muted" role="status">
-            그린 그림이 없어서 AI로 다듬을 수 없어요.
+            {choice === "original" ? "그린 그림이 없어서" : "고른 그림이 비어 있어서"} AI로 다듬을 수 없어요.
           </p>
         )}
         {status === "blocked" && (
           <p className="text-xs font-medium text-danger" role="alert">
-            이 그림은 AI로 다듬을 수 없어요. 내 그림 그대로 진행해주세요.
+            이 그림은 AI로 다듬을 수 없어요. 고른 그림 그대로 진행해주세요.
           </p>
         )}
         {status === "limit" && (
           <p className="text-xs font-medium text-danger" role="alert">
-            오늘 AI를 쓸 수 있는 횟수가 모두 찼어요. 내 그림 그대로 진행해주세요.
+            오늘 AI를 쓸 수 있는 횟수가 모두 찼어요. 고른 그림 그대로 진행해주세요.
           </p>
         )}
         {status === "error" && (
