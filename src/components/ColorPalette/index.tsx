@@ -1,13 +1,19 @@
-import { useCallback, useId } from "react";
+import { useCallback, useId, useState } from "react";
 import { PALETTE } from "@/constants";
+import ToolButton from "../ToolButton";
 
 interface ColorPaletteProps {
   value: string;
   onChange: (color: string) => void;
-  /** 기본 팔레트 아래에 따로 보여줄 색 (도안에 쓰인 색 등). 비어 있으면 보이지 않음 */
+  /** 기본 팔레트와 탭으로 바꿔 볼 수 있는 색 (도안에 쓰인 색 등). 비어 있으면 탭 없이 기본 팔레트만 보임 */
   suggestedColors?: string[];
-  /** 추가 색 묶음 위에 붙일 이름 */
+  /** 추가 색 탭에 붙일 이름 */
   suggestedLabel?: string;
+  /**
+   * 추가 색의 출처 (도안 등). 이 값이 바뀌면 추가 색 탭을 다시 먼저 보여줌
+   * 색 구성이 같은 새 도안으로 바뀌어도 알아챌 수 있도록 색 목록과 따로 받음. 없으면 색 목록으로 비교
+   */
+  suggestedSource?: unknown;
   disabled?: boolean;
   /** 브라우저 기본 색상 선택기가 열리고 닫힐 때 */
   onPickerOpenChange?: (open: boolean) => void;
@@ -41,12 +47,29 @@ const ColorPalette = ({
   onChange,
   suggestedColors = [],
   suggestedLabel,
+  suggestedSource,
   disabled = false,
   onPickerOpenChange,
 }: ColorPaletteProps) => {
-  // 추가 색을 고른 경우에도 직접 선택(무지개) 칸이 선택된 것처럼 보이지 않도록 둘 다 확인
-  const isCustom = !PALETTE.includes(value) && !suggestedColors.includes(value);
-  const suggestedLabelId = useId();
+  const tabsLabelId = useId();
+  // 빈 문자열을 넘겨도 이름 없는 버튼이 되지 않도록 함
+  const suggestedTabLabel = suggestedLabel || "추가 색상";
+
+  const hasSuggested = suggestedColors.length > 0;
+  // 새 도안이 생기면(추가 색의 출처가 바뀌면) 바로 따라 그릴 수 있도록 추가 색 탭을 먼저 보여줌
+  // 그 뒤로는 사용자가 고른 탭을 유지. 렌더 중에 이전 값과 비교해 effect 없이 한 번에 반영함
+  const source = suggestedSource ?? suggestedColors.join();
+  const [showSuggested, setShowSuggested] = useState(hasSuggested);
+  const [prevSource, setPrevSource] = useState(source);
+  if (source !== prevSource) {
+    setPrevSource(source);
+    setShowSuggested(hasSuggested);
+  }
+  // 추가 색이 없으면 고를 탭도 없으므로 항상 기본 팔레트
+  const isSuggestedTab = hasSuggested && showSuggested;
+  const visibleColors = isSuggestedTab ? suggestedColors : PALETTE;
+  // 지금 보이는 칸에 없는 색을 쓰는 중이면 직접 선택 칸에 그 색을 보여줘, 어느 탭에서든 현재 색을 알 수 있게 함
+  const isCustom = !visibleColors.includes(value);
 
   // 선택기는 색을 확정하면 change, Esc·취소로 닫으면 cancel을 보냄 (React onChange는 input 이벤트라 직접 구독)
   // 요소가 다시 붙어도 리스너가 따라가도록 ref 콜백으로 붙임
@@ -67,8 +90,30 @@ const ColorPalette = ({
 
   return (
     <div className={`flex flex-col gap-4 ${disabled ? "pointer-events-none opacity-40" : ""}`}>
-      <div className="grid grid-cols-6 justify-items-center gap-3">
-        {PALETTE.map((color) => (
+      {hasSuggested && (
+        // 두 팔레트를 한 번에 하나만 보여 줘, 패널이 길어져 색을 고르러 스크롤하지 않게 함
+        <div role="group" aria-labelledby={tabsLabelId} className="grid grid-cols-2 gap-3">
+          <span id={tabsLabelId} className="sr-only">
+            보여줄 팔레트
+          </span>
+          <ToolButton label="기본" onClick={() => setShowSuggested(false)} active={!isSuggestedTab} disabled={disabled} />
+          <ToolButton
+            label={suggestedTabLabel}
+            onClick={() => setShowSuggested(true)}
+            active={isSuggestedTab}
+            disabled={disabled}
+          />
+        </div>
+      )}
+
+      {/* 탭과 상관없이 같은 격자를 써서, 직접 선택 칸(색상 선택기)이 탭을 바꿔도 다시 붙지 않게 함
+          선택기가 열린 채로 탭이 바뀌어도 닫힘 신호를 놓치지 않고, 도안 색 탭에서도 직접 고를 수 있음 */}
+      <div
+        role="group"
+        aria-label={isSuggestedTab ? suggestedTabLabel : "기본 색상"}
+        className="grid grid-cols-6 justify-items-center gap-3"
+      >
+        {visibleColors.map((color) => (
           <Swatch key={color} color={color} selected={value === color} disabled={disabled} onSelect={onChange} />
         ))}
 
@@ -94,22 +139,6 @@ const ColorPalette = ({
           <span className="sr-only">색상 직접 선택</span>
         </label>
       </div>
-
-      {suggestedColors.length > 0 && (
-        // 화면 낭독기에서도 아래 색들이 어떤 묶음인지 들리도록 이름을 붙인 그룹으로 묶음
-        <div role="group" aria-labelledby={suggestedLabel ? suggestedLabelId : undefined} className="flex flex-col gap-3">
-          {suggestedLabel && (
-            <span id={suggestedLabelId} className="text-xs font-semibold text-muted">
-              {suggestedLabel}
-            </span>
-          )}
-          <div className="grid grid-cols-6 justify-items-center gap-3">
-            {suggestedColors.map((color) => (
-              <Swatch key={color} color={color} selected={value === color} disabled={disabled} onSelect={onChange} />
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 };
