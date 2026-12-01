@@ -8,6 +8,8 @@ interface DrawingState {
   history: Drawing[];
   /** 진행 중인 획이 시작되기 직전의 그림 */
   strokeBase: Drawing | null;
+  /** 진행 중인 획이 실제로 칸을 칠했는지. 아무것도 칠하지 않은 획은 되돌리기 기록에 남기지 않음 */
+  strokeChanged: boolean;
   /** 지금 보고 있지 않은 크기의 캔버스에 그려 둔 그림. 크기를 다시 바꾸면 이어서 그릴 수 있도록 보관 */
   stashed: Partial<Record<GridSize, Pixels>>;
 }
@@ -15,6 +17,7 @@ interface DrawingState {
 type DrawingAction =
   | { type: "STROKE_START" }
   | { type: "PAINT"; indices: number[]; color: string | null }
+  | { type: "SHAPE"; indices: number[]; color: string }
   | { type: "STROKE_END" }
   | { type: "FILL"; index: number; color: string }
   | { type: "UNDO" }
@@ -34,7 +37,7 @@ const stashCurrent = (state: DrawingState) => ({
 const drawingReducer = (state: DrawingState, action: DrawingAction): DrawingState => {
   switch (action.type) {
     case "STROKE_START":
-      return { ...state, strokeBase: state.current };
+      return { ...state, strokeBase: state.current, strokeChanged: false };
 
     case "PAINT": {
       const { pixels } = state.current;
@@ -49,13 +52,30 @@ const drawingReducer = (state: DrawingState, action: DrawingAction): DrawingStat
       targets.forEach((index) => {
         nextPixels[index] = action.color;
       });
-      return { ...state, current: { ...state.current, pixels: nextPixels } };
+      return { ...state, current: { ...state.current, pixels: nextPixels }, strokeChanged: true };
+    }
+
+    case "SHAPE": {
+      // 획이 열려 있지 않으면(끄는 도중 다른 손가락으로 되돌리기·초기화를 누른 경우 등) 칠하지 않음
+      // 그대로 칠하면 손을 뗄 때 되돌리기 기록이 남지 않아 한 번에 되돌릴 수 없음
+      const base = state.strokeBase;
+      if (!base) return state;
+      // 끄는 동안 모양이 계속 바뀌므로, 매번 획을 시작하기 전 그림 위에 새 모양을 다시 그림
+      // 펜처럼 빈 칸에만 칠함
+      const targets = action.indices.filter((index) => base.pixels[index] === null);
+      const nextPixels = [...base.pixels];
+      targets.forEach((index) => {
+        nextPixels[index] = action.color;
+      });
+      // 칠할 칸이 없으면 시작 전 그림으로 되돌리고, 손을 뗐을 때 되돌리기 기록에도 남지 않게 함
+      const changed = targets.length > 0;
+      return { ...state, current: changed ? { ...base, pixels: nextPixels } : base, strokeChanged: changed };
     }
 
     case "STROKE_END": {
-      const { strokeBase } = state;
+      const { strokeBase, strokeChanged } = state;
       // 칠해진 칸이 없는 획은 되돌리기 기록에 남기지 않음
-      if (!strokeBase || strokeBase === state.current) return { ...state, strokeBase: null };
+      if (!strokeBase || !strokeChanged) return { ...state, strokeBase: null };
       return { ...state, history: pushHistory(state.history, strokeBase), strokeBase: null };
     }
 
@@ -83,6 +103,7 @@ const drawingReducer = (state: DrawingState, action: DrawingAction): DrawingStat
         current: previous,
         history: state.history.slice(0, -1),
         strokeBase: null,
+        strokeChanged: false,
         // 크기 변경을 되돌릴 때도 바뀐 크기에서 그린 그림을 보관해 둠
         stashed: previous.size === state.current.size ? state.stashed : stashCurrent(state),
       };
@@ -104,6 +125,7 @@ const drawingReducer = (state: DrawingState, action: DrawingAction): DrawingStat
         current: { ...state.current, pixels: createEmptyPixels(state.current.size) },
         history: pushHistory(state.history, state.current),
         strokeBase: null,
+        strokeChanged: false,
         stashed: {},
       };
 
@@ -117,6 +139,7 @@ const drawingReducer = (state: DrawingState, action: DrawingAction): DrawingStat
         },
         history: pushHistory(state.history, state.current),
         strokeBase: null,
+        strokeChanged: false,
         stashed: stashCurrent(state),
       };
   }
@@ -126,6 +149,7 @@ const createInitialState = (drawing: Drawing): DrawingState => ({
   current: drawing,
   history: [],
   strokeBase: null,
+  strokeChanged: false,
   stashed: {},
 });
 
@@ -137,6 +161,8 @@ export const useDrawingHistory = (initialDrawing: Drawing) => {
     canUndo: state.history.length > 0,
     startStroke: () => dispatch({ type: "STROKE_START" }),
     paint: (indices: number[], color: string | null) => dispatch({ type: "PAINT", indices, color }),
+    /** 진행 중인 획을 시작 전 그림 위에 그린 도형으로 바꿈 */
+    drawShape: (indices: number[], color: string) => dispatch({ type: "SHAPE", indices, color }),
     endStroke: () => dispatch({ type: "STROKE_END" }),
     fill: (index: number, color: string) => dispatch({ type: "FILL", index, color }),
     undo: () => dispatch({ type: "UNDO" }),

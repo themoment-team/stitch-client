@@ -21,6 +21,9 @@ const ICON_PATHS = {
       <path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z" />
     </>
   ),
+  line: <path d="M5 19 19 5" />,
+  square: <rect width="16" height="16" x="4" y="4" rx="1" />,
+  circle: <circle cx="12" cy="12" r="8" />,
   undo: (
     <>
       <path d="M9 14 4 9l5-5" />
