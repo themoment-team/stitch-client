@@ -5,10 +5,13 @@ const OPENAI_URL = "https://api.openai.com/v1/images";
 const MODEL = process.env.OPENAI_IMAGE_MODEL?.trim() || "gpt-image-2.5-flare-2026-09-08";
 const TIMEOUT_MS = 60_000;
 
+/** AI 결과 이미지 한 변의 길이(px). 프롬프트에서 한 칸이 몇 px인지 알려줄 때도 씀 */
+export const OUTPUT_IMAGE_EDGE = 1024;
+
 // 어차피 16~64칸으로 줄이므로 가장 빠르고 저렴한 품질로 충분하고,
 // png는 1.7MB 정도라 투명 배경을 유지하면서 훨씬 가벼운 webp(약 100KB)로 받음
 const OUTPUT_OPTIONS = {
-  size: "1024x1024",
+  size: `${OUTPUT_IMAGE_EDGE}x${OUTPUT_IMAGE_EDGE}`,
   quality: "low",
   background: "transparent",
   output_format: "webp",

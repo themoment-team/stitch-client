@@ -28,9 +28,10 @@ const StitchFlow = ({ onRestart }: StitchFlowProps) => {
   // AI 사용 횟수도 이전으로 갔다 와도 초기화되지 않도록 여기서 관리
   const [aiDraftRemaining, setAIDraftRemaining] = useState(AI_DRAFT_LIMIT);
   const [convertRemaining, setConvertRemaining] = useState(AI_CONVERT_LIMIT);
-  // 변환 결과와 그 결과를 만든 그림. 그림판에서 그림을 고치면 결과는 버림
+  // 변환 결과와 그 결과를 만든 그림·도안. 도안도 다듬을 수 있으므로 그림판에서 그림이나 도안을 고치면 결과는 버림
   const [convertSnapshot, setConvertSnapshot] = useState<{
     source: Drawing;
+    guide: Drawing | null;
     snapshot: ConvertSnapshot;
   } | null>(null);
   const [finalDrawing, setFinalDrawing] = useState<Drawing | null>(null);
@@ -85,12 +86,12 @@ const StitchFlow = ({ onRestart }: StitchFlowProps) => {
   };
 
   const handleBackToDraw = (snapshot: ConvertSnapshot) => {
-    if (drawing) setConvertSnapshot({ source: drawing, snapshot });
+    if (drawing) setConvertSnapshot({ source: drawing, guide, snapshot });
     setStep(STEP.DRAW);
   };
 
   const handleConvertComplete = (selectedDrawing: Drawing, snapshot: ConvertSnapshot) => {
-    if (drawing) setConvertSnapshot({ source: drawing, snapshot });
+    if (drawing) setConvertSnapshot({ source: drawing, guide, snapshot });
     setFinalDrawing(selectedDrawing);
     setStep(STEP.PRINT);
   };
@@ -131,8 +132,10 @@ const StitchFlow = ({ onRestart }: StitchFlowProps) => {
           drawing={drawing}
           guide={guide}
           convertRemaining={convertRemaining}
-          // 그림을 고치지 않았다면(같은 객체) 이전 변환 결과를 그대로 보여줌
-          initialSnapshot={convertSnapshot?.source === drawing ? convertSnapshot.snapshot : null}
+          // 그림과 도안을 고치지 않았다면(같은 객체) 이전 변환 결과를 그대로 보여줌
+          initialSnapshot={
+            convertSnapshot?.source === drawing && convertSnapshot.guide === guide ? convertSnapshot.snapshot : null
+          }
           onConverted={handleConverted}
           onBack={handleBackToDraw}
           onNext={handleConvertComplete}
