@@ -62,13 +62,21 @@ const ChoiceCard = ({ title, className = "", selected, disabled = false, onSelec
   </button>
 );
 
-/** 처음 고를 그림. 고른 도안이 지워졌으면 내 그림으로, 아무것도 안 그렸는데 도안이 있으면 도안으로 */
+/**
+ * 처음 고를 그림. 고른 도안이 지워졌거나 고른 결과가 없으면 내 그림으로, 아무것도 안 그렸는데 도안이 있으면 도안으로
+ * 결과 순번이 어긋나면 카드는 하나도 선택되지 않은 채 내 그림이 쓰이므로, 들어올 때 범위를 확인함
+ */
 const getInitialChoice = (
   snapshot: ConvertSnapshot | null,
   guide: Drawing | null,
   isEmptyDrawing: boolean,
 ): ConvertChoice => {
-  if (snapshot) return snapshot.choice === "guide" && !guide ? "original" : snapshot.choice;
+  if (snapshot) {
+    const { choice, results } = snapshot;
+    if (choice === "guide") return guide ? "guide" : "original";
+    if (typeof choice === "number") return choice < results.length ? choice : "original";
+    return choice;
+  }
   return guide && isEmptyDrawing ? "guide" : "original";
 };
 
@@ -129,6 +137,12 @@ const ConvertPage = ({
     }
   };
 
+  // 거절·실패 안내는 그때 고른 그림에 대한 것이라, 다른 그림을 고르면 지움 (하루 횟수 초과는 그림과 무관하므로 남김)
+  const handleSelect = (nextChoice: ConvertChoice) => {
+    setChoice(nextChoice);
+    setStatus((prev) => (prev === "blocked" || prev === "error" ? "idle" : prev));
+  };
+
   const handleNext = () => {
     onNext(selectedDrawing, { results, choice });
   };
@@ -154,7 +168,7 @@ const ConvertPage = ({
           cardCount > 2 ? "max-w-4xl sm:grid-cols-3" : "max-w-3xl"
         }`}
       >
-        <ChoiceCard title="내 그림" selected={choice === "original"} onSelect={() => setChoice("original")}>
+        <ChoiceCard title="내 그림" selected={choice === "original"} onSelect={() => handleSelect("original")}>
           <PixelPreview drawing={drawing} label="내가 그린 그림" />
         </ChoiceCard>
 
@@ -163,7 +177,7 @@ const ConvertPage = ({
             title="AI 도안"
             selected={choice === "guide"}
             disabled={isLoading}
-            onSelect={() => setChoice("guide")}
+            onSelect={() => handleSelect("guide")}
           >
             <PixelPreview drawing={guide} label="AI 도안" />
           </ChoiceCard>
@@ -177,7 +191,7 @@ const ConvertPage = ({
             className="motion-safe:animate-pop"
             selected={choice === index}
             disabled={isLoading}
-            onSelect={() => setChoice(index)}
+            onSelect={() => handleSelect(index)}
           >
             <PixelPreview drawing={result} label={`AI가 다듬은 그림 ${index + 1}`} />
           </ChoiceCard>
@@ -231,7 +245,7 @@ const ConvertPage = ({
           {hasResult && (
             <button
               type="button"
-              onClick={() => setChoice("original")}
+              onClick={() => handleSelect("original")}
               disabled={isLoading || choice === "original"}
               className={SECONDARY_BUTTON_STYLES}
             >
