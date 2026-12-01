@@ -49,8 +49,10 @@ const PixelCanvas = ({
   const activePointerIdRef = useRef<number | null>(null);
   const activePointerTypeRef = useRef<string | null>(null);
   const lastCellRef = useRef<Cell | null>(null);
-  // 도형을 그리기 시작한 칸
-  const shapeStartRef = useRef<Cell | null>(null);
+  // 획을 시작할 때의 칠하기·도형. 끄는 도중 다른 손가락으로 도구나 색을 바꿔도 획이 끝날 때까지 시작할 때의 도구로 그림
+  // (바뀐 도구를 바로 따르면 펜 획이 지우개로 바뀌어 지나간 칸을 지우거나, 도형 획이 아무것도 칠하지 않게 됨)
+  const strokePaintRef = useRef<PixelCanvasProps["onPaint"] | null>(null);
+  const strokeShapeRef = useRef<{ shape: CanvasShape; from: Cell } | null>(null);
   // 캔버스 해상도를 실제 표시 크기 × 기기 픽셀 비율에 맞춰 격자선이 선명하게 보이도록 함
   const [resolution, setResolution] = useState(DEFAULT_RESOLUTION);
   const { size, pixels } = drawing;
@@ -125,9 +127,9 @@ const PixelCanvas = ({
   };
 
   const drawShape = (to: Cell) => {
-    const from = shapeStartRef.current;
-    if (!from || !shape) return;
-    shape.onShape(shape.getCells(from, to).map(toIndex));
+    const stroke = strokeShapeRef.current;
+    if (!stroke) return;
+    stroke.shape.onShape(stroke.shape.getCells(stroke.from, to).map(toIndex));
   };
 
   const endStroke = () => {
@@ -135,7 +137,8 @@ const PixelCanvas = ({
     activePointerIdRef.current = null;
     activePointerTypeRef.current = null;
     lastCellRef.current = null;
-    shapeStartRef.current = null;
+    strokePaintRef.current = null;
+    strokeShapeRef.current = null;
     onStrokeEnd();
   };
 
@@ -166,10 +169,11 @@ const PixelCanvas = ({
     lastCellRef.current = cell;
     onStrokeStart();
     if (shape) {
-      shapeStartRef.current = cell;
+      strokeShapeRef.current = { shape, from: cell };
       drawShape(cell);
       return;
     }
+    strokePaintRef.current = onPaint;
     onPaint([toIndex(cell)]);
   };
 
@@ -181,7 +185,7 @@ const PixelCanvas = ({
     }
 
     // 도형은 캔버스 밖으로 끌어도 가장자리까지 그려지도록 가장 가까운 칸을 씀
-    if (shapeStartRef.current) {
+    if (strokeShapeRef.current) {
       const cell = getClampedCell(event);
       const lastCell = lastCellRef.current;
       if (lastCell && lastCell.x === cell.x && lastCell.y === cell.y) return;
@@ -197,7 +201,7 @@ const PixelCanvas = ({
 
     // 캔버스 밖에 나갔다 들어온 경우 들어온 칸부터 다시 칠함
     const cells = lastCell ? getLineCells(lastCell, cell) : [cell];
-    onPaint(cells.map(toIndex));
+    strokePaintRef.current?.(cells.map(toIndex));
   };
 
   const handlePointerEnd = (event: React.PointerEvent<HTMLCanvasElement>) => {

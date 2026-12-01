@@ -94,23 +94,40 @@ export const getEllipseCells = (from: Cell, to: Cell): Cell[] => {
   const inverseY = 1 / (radiusY * radiusY);
   const isInside = (dx: number, dy: number) => dx * dx * inverseX + dy * dy * inverseY <= 1;
 
-  // 타원 안의 칸 중 상하좌우 이웃이 하나라도 바깥인 칸을 테두리로 봐 끊김 없는 선이 되게 함
-  const cells: Cell[] = [];
-  for (let y = top; y <= bottom; y++) {
+  /** y행에서 타원 안에 드는 칸의 [왼쪽, 오른쪽] 구간. 타원은 볼록해 한 행의 안쪽 칸은 늘 이어져 있음. 없으면 왼쪽 > 오른쪽 */
+  const getSpan = (y: number): [number, number] => {
     const dy = y - centerY;
-    for (let x = left; x <= right; x++) {
-      const dx = x - centerX;
-      if (!isInside(dx, dy)) continue;
-      // 사각형 가장자리 칸의 바깥 이웃은 반지름보다 멀어 늘 타원 밖이므로 이웃을 따지지 않고 테두리로 봄
-      const isRectEdge = x === left || x === right || y === top || y === bottom;
-      const isEdge =
-        isRectEdge ||
-        !isInside(dx - 1, dy) ||
-        !isInside(dx + 1, dy) ||
-        !isInside(dx, dy - 1) ||
-        !isInside(dx, dy + 1);
-      if (isEdge) cells.push({ x, y });
+    const rest = 1 - dy * dy * inverseY;
+    if (rest < 0) return [1, 0];
+    // 제곱근으로 구한 끝 칸을 경계에서의 소수점 오차가 없도록 isInside로 한 칸씩 맞춤
+    const half = Math.sqrt(rest / inverseX);
+    let start = Math.ceil(centerX - half);
+    let end = Math.floor(centerX + half);
+    while (isInside(start - 1 - centerX, dy)) start--;
+    while (start <= end && !isInside(start - centerX, dy)) start++;
+    while (isInside(end + 1 - centerX, dy)) end++;
+    while (end >= start && !isInside(end - centerX, dy)) end--;
+    return [start, end];
+  };
+
+  // 타원 안의 칸 중 상하좌우 이웃이 하나라도 바깥인 칸을 테두리로 봐 끊김 없는 선이 되게 함
+  // 끄는 동안 칸이 바뀔 때마다 불리므로 칸을 모두 훑지 않고, 행마다 위아래 행의 구간과 비교해 테두리 칸만 만듦
+  const cells: Cell[] = [];
+  let above = getSpan(top - 1);
+  let current = getSpan(top);
+  for (let y = top; y <= bottom; y++) {
+    const below = getSpan(y + 1);
+    const [start, end] = current;
+    if (start <= end) {
+      // 좌우 끝 칸과, 위나 아래 행에서는 바깥인 칸이 테두리
+      const innerStart = Math.max(start + 1, above[0], below[0]);
+      const innerEnd = Math.min(end - 1, above[1], below[1]);
+      const leftEnd = innerStart <= innerEnd ? innerStart - 1 : end;
+      for (let x = start; x <= leftEnd; x++) cells.push({ x, y });
+      if (innerStart <= innerEnd) for (let x = innerEnd + 1; x <= end; x++) cells.push({ x, y });
     }
+    above = current;
+    current = below;
   }
   return cells;
 };

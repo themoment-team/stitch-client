@@ -8,6 +8,8 @@ interface DrawingState {
   history: Drawing[];
   /** 진행 중인 획이 시작되기 직전의 그림 */
   strokeBase: Drawing | null;
+  /** 진행 중인 획이 실제로 칸을 칠했는지. 아무것도 칠하지 않은 획은 되돌리기 기록에 남기지 않음 */
+  strokeChanged: boolean;
   /** 지금 보고 있지 않은 크기의 캔버스에 그려 둔 그림. 크기를 다시 바꾸면 이어서 그릴 수 있도록 보관 */
   stashed: Partial<Record<GridSize, Pixels>>;
 }
@@ -35,7 +37,7 @@ const stashCurrent = (state: DrawingState) => ({
 const drawingReducer = (state: DrawingState, action: DrawingAction): DrawingState => {
   switch (action.type) {
     case "STROKE_START":
-      return { ...state, strokeBase: state.current };
+      return { ...state, strokeBase: state.current, strokeChanged: false };
 
     case "PAINT": {
       const { pixels } = state.current;
@@ -50,7 +52,7 @@ const drawingReducer = (state: DrawingState, action: DrawingAction): DrawingStat
       targets.forEach((index) => {
         nextPixels[index] = action.color;
       });
-      return { ...state, current: { ...state.current, pixels: nextPixels } };
+      return { ...state, current: { ...state.current, pixels: nextPixels }, strokeChanged: true };
     }
 
     case "SHAPE": {
@@ -65,14 +67,15 @@ const drawingReducer = (state: DrawingState, action: DrawingAction): DrawingStat
       targets.forEach((index) => {
         nextPixels[index] = action.color;
       });
-      // 칠할 칸이 없으면 시작 전 그림을 그대로 두어, 손을 뗐을 때 되돌리기 기록에도 남지 않게 함
-      return { ...state, current: targets.length === 0 ? base : { ...base, pixels: nextPixels } };
+      // 칠할 칸이 없으면 시작 전 그림으로 되돌리고, 손을 뗐을 때 되돌리기 기록에도 남지 않게 함
+      const changed = targets.length > 0;
+      return { ...state, current: changed ? { ...base, pixels: nextPixels } : base, strokeChanged: changed };
     }
 
     case "STROKE_END": {
-      const { strokeBase } = state;
+      const { strokeBase, strokeChanged } = state;
       // 칠해진 칸이 없는 획은 되돌리기 기록에 남기지 않음
-      if (!strokeBase || strokeBase === state.current) return { ...state, strokeBase: null };
+      if (!strokeBase || !strokeChanged) return { ...state, strokeBase: null };
       return { ...state, history: pushHistory(state.history, strokeBase), strokeBase: null };
     }
 
@@ -100,6 +103,7 @@ const drawingReducer = (state: DrawingState, action: DrawingAction): DrawingStat
         current: previous,
         history: state.history.slice(0, -1),
         strokeBase: null,
+        strokeChanged: false,
         // 크기 변경을 되돌릴 때도 바뀐 크기에서 그린 그림을 보관해 둠
         stashed: previous.size === state.current.size ? state.stashed : stashCurrent(state),
       };
@@ -121,6 +125,7 @@ const drawingReducer = (state: DrawingState, action: DrawingAction): DrawingStat
         current: { ...state.current, pixels: createEmptyPixels(state.current.size) },
         history: pushHistory(state.history, state.current),
         strokeBase: null,
+        strokeChanged: false,
         stashed: {},
       };
 
@@ -134,6 +139,7 @@ const drawingReducer = (state: DrawingState, action: DrawingAction): DrawingStat
         },
         history: pushHistory(state.history, state.current),
         strokeBase: null,
+        strokeChanged: false,
         stashed: stashCurrent(state),
       };
   }
@@ -143,6 +149,7 @@ const createInitialState = (drawing: Drawing): DrawingState => ({
   current: drawing,
   history: [],
   strokeBase: null,
+  strokeChanged: false,
   stashed: {},
 });
 
