@@ -75,3 +75,64 @@ select cron.schedule(
   '0 19 * * *',
   $$delete from public.api_usage where day < (now() at time zone 'Asia/Seoul')::date - 30$$
 );
+
+-- ─────────────────────────────────────────────────────────────
+-- 같이 하기(2인 대결)
+-- 두 노트북은 서로 직접 연결하지 않고, 서버(API)를 거쳐 이 두 테이블의 상태를 함께 봄
+-- 시각은 모두 서버(API)가 정해 저장하고, 클라이언트는 응답의 서버 시각과 자기 시계의 차이를 보정해 타이머를 띄움
+-- ─────────────────────────────────────────────────────────────
+
+-- 대결 방. 상태 흐름: waiting(상대 기다림) → playing(주제 공개·그리기) → judging(AI 채점) → finished(결과)
+-- 채점을 여러 번 실패하면 failed, 방장이 나가거나 기다리는 시간이 지나면 cancelled
+create table if not exists public.battle_rooms (
+  id uuid primary key default gen_random_uuid(),
+  -- 상대가 입장할 때 입력하는 4자리 숫자. 기다리는 방끼리만 겹치지 않으면 되므로 아래 부분 유니크 인덱스로 막음
+  code text not null check (code ~ '^[0-9]{4}$'),
+  status text not null default 'waiting'
+    check (status in ('waiting', 'playing', 'judging', 'finished', 'failed', 'cancelled')),
+  size smallint not null check (size in (16, 20, 32, 40, 60, 64)),
+  duration_seconds smallint not null check (duration_seconds between 10 and 600),
+  -- 상대가 입장하는 순간 서버가 무작위로 고름
+  topic text,
+  -- 참가자 확인용 토큰의 해시. 토큰 원문은 각 노트북에만 있음
+  host_token_hash text not null,
+  guest_token_hash text,
+  -- 두 사람에게 똑같이 내려주는 그리기 시작·종료 시각
+  starts_at timestamptz,
+  ends_at timestamptz,
+  -- 채점을 맡은 요청이 시작한 시각. 오래 끝나지 않으면 다른 요청이 이어받아 다시 채점함
+  judging_started_at timestamptz,
+  judge_attempts smallint not null default 0,
+  -- finished인데 null이면 무승부(둘 다 빈 그림)
+  winner text check (winner in ('host', 'guest')),
+  -- 승자가 출력 단계로 넘어간 시각
+  reward_claimed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create unique index if not exists battle_rooms_waiting_code_idx on public.battle_rooms (code) where status = 'waiting';
+create index if not exists battle_rooms_created_at_idx on public.battle_rooms (created_at);
+
+alter table public.battle_rooms enable row level security;
+
+-- 참가자별 제출 그림과 채점 결과. (방, 역할)이 기본 키라 같은 사람이 두 번 제출할 수 없음
+create table if not exists public.battle_submissions (
+  room_id uuid not null references public.battle_rooms (id) on delete cascade,
+  role text not null check (role in ('host', 'guest')),
+  -- 칸마다 색상(hex) 또는 빈 칸(null)을 담은 배열 (drawings.pixels와 같은 형식)
+  pixels jsonb not null,
+  score smallint check (score between 0 and 100),
+  comment text,
+  submitted_at timestamptz not null default now(),
+  primary key (room_id, role)
+);
+
+alter table public.battle_submissions enable row level security;
+
+-- 대결 기록은 결과를 보고 나면 필요 없으므로 하루 지난 방은 매일 지움 (제출 그림은 cascade로 함께 지워짐)
+-- 한국 시간 새벽 4시 10분(UTC 19시 10분)에 실행
+select cron.schedule(
+  'cleanup-battle-rooms',
+  '10 19 * * *',
+  $$delete from public.battle_rooms where created_at < now() - interval '1 day'$$
+);
