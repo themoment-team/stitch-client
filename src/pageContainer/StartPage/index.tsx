@@ -1,11 +1,14 @@
-import { StepButton, StepCard } from "@/components";
-import { STEPS } from "@/constants";
+import { useRouter } from "next/navigation";
+import { Icon, StepButton, StepCard } from "@/components";
+import { SECONDARY_BUTTON_STYLES, STEPS } from "@/constants";
 
 interface StartPageProps {
   onStart: () => void;
 }
 
 const StartPage = ({ onStart }: StartPageProps) => {
+  const router = useRouter();
+
   return (
     <StepCard>
       <div className="flex flex-col items-center gap-5">
@@ -46,9 +49,16 @@ const StartPage = ({ onStart }: StartPageProps) => {
         ))}
       </ol>
 
-      <StepButton variant="next" onClick={onStart}>
-        시작하기
-      </StepButton>
+      <div className="flex flex-wrap justify-center gap-3">
+        <StepButton variant="next" onClick={onStart}>
+          시작하기
+        </StepButton>
+        {/* 노트북 두 대가 같은 주제로 대결하고, 이긴 사람만 스티커를 만드는 모드 */}
+        <button type="button" onClick={() => router.push("/battle")} className={`${SECONDARY_BUTTON_STYLES} min-w-32`}>
+          <Icon name="users" className="size-5" />
+          같이 하기
+        </button>
+      </div>
     </StepCard>
   );
 };
