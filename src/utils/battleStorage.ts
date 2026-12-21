@@ -7,6 +7,8 @@ import type { BattleSession, Pixels } from "@/types";
 
 const SESSION_KEY = "stitch-battle-session";
 const DRAWING_KEY_PREFIX = "stitch-battle-drawing-";
+/** 서버가 받는 칸 색 형식(drawingStore의 isValidDrawing과 같음). 다르면 제출이 계속 거절되므로 복원하지 않음 */
+const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
 const readJson = (key: string): unknown => {
   try {
@@ -43,12 +45,12 @@ export const clearBattleSession = () => {
   } catch {}
 };
 
-/** 그리던 그림. 크기가 다르거나 형식이 깨졌으면 null */
+/** 그리던 그림. 크기가 다르거나 색 형식이 깨졌으면 null (빈 캔버스로 시작) */
 export const readBattleDrawing = (roomId: string, cellCount: number): Pixels | null => {
   const value = readJson(DRAWING_KEY_PREFIX + roomId);
   return Array.isArray(value) &&
     value.length === cellCount &&
-    value.every((pixel) => pixel === null || typeof pixel === "string")
+    value.every((pixel) => pixel === null || (typeof pixel === "string" && HEX_COLOR_PATTERN.test(pixel)))
     ? (value as Pixels)
     : null;
 };
