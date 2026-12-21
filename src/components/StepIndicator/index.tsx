@@ -3,15 +3,13 @@ import { STEPS } from "@/constants";
 interface StepIndicatorProps {
   /** 1부터 시작하는 현재 단계 */
   current: number;
-  /** 보여줄 단계 목록. 기본은 혼자 만들기 단계 (같이 하기는 대결 단계를 넘김) */
-  steps?: readonly { title: string }[];
 }
 
 /** 진행 단계를 한 줄로 보여주는 표시. 좁은 화면에서는 현재 단계 이름만 보임 */
-const StepIndicator = ({ current, steps = STEPS }: StepIndicatorProps) => {
+const StepIndicator = ({ current }: StepIndicatorProps) => {
   return (
-    <ol className="flex items-center gap-2 sm:gap-3" aria-label={`${steps.length}단계 중 ${current}단계`}>
-      {steps.map(({ title }, index) => {
+    <ol className="flex items-center gap-2 sm:gap-3" aria-label={`${STEPS.length}단계 중 ${current}단계`}>
+      {STEPS.map(({ title }, index) => {
         const step = index + 1;
         const isCurrent = step === current;
         const isPassed = step <= current;

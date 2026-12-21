@@ -20,8 +20,6 @@ export const RATE_LIMIT = {
   image: { perIP: 5000, total: 5000 },
   /** 최종 그림 DB 저장 */
   drawings: { perIP: 1000, total: 1000 },
-  /** 같이 하기 방 만들기. 방마다 AI 채점이 한 번(gpt-4o-mini, 1원 미만) 일어나므로 방 수로 비용을 묶음 */
-  battle: { perIP: 1000, total: 1000 },
 } as const;
 
 export type RateLimitScope = keyof typeof RATE_LIMIT;
