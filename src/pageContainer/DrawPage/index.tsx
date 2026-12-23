@@ -10,6 +10,7 @@ import {
   RateLimitError,
 } from "@/apis";
 import {
+  CameraModal,
   ColorPalette,
   Icon,
   PixelCanvas,
@@ -108,6 +109,7 @@ const DrawPage = ({
   // 변환이 끝나기 전에 다른 이미지를 또 넣으면 늦게 끝난 쪽이 덮어쓰므로 한 번에 하나만 변환
   const isConvertingImageRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
 
   const isEmpty = isEmptyPixels(drawing.pixels);
   const isStarted = endAt !== null;
@@ -215,6 +217,11 @@ const DrawPage = ({
     // 같은 파일을 다시 골라도 change가 일어나도록 비움
     event.target.value = "";
     if (file) handleImportImage(file);
+  };
+
+  const handleCapturePhoto = (photo: Blob) => {
+    setIsCameraOpen(false);
+    handleImportImage(photo);
   };
 
   const handleGenerateDraft = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -489,6 +496,15 @@ const DrawPage = ({
                 파일 올리기
               </button>
               <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleFileChange} />
+              <button
+                type="button"
+                onClick={() => setIsCameraOpen(true)}
+                disabled={isLocked || isDraftLoading || isImageLoading}
+                className={SMALL_SECONDARY_BUTTON_STYLES}
+              >
+                <Icon name="camera" className="size-4" />
+                사진 찍기
+              </button>
             </div>
             <p className="text-xs text-subtle">
               검색 창의 이미지를 캔버스로 끌어오거나, 복사해서 Ctrl+V로 붙여넣으면 도안으로 깔려요.
@@ -522,6 +538,10 @@ const DrawPage = ({
         다음
       </StepButton>
 
+      {/* 시간이 끝나면 찍어도 도안을 깔 수 없고 시간 종료 모달과 겹치므로 함께 닫음 */}
+      {isCameraOpen && !isLocked && (
+        <CameraModal onCapture={handleCapturePhoto} onClose={() => setIsCameraOpen(false)} />
+      )}
       {isWarningOpen && (
         <TimerModal
           title={`${DRAW_TIME_WARNING / 60}분 남았어요`}

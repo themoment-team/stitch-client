@@ -1,4 +1,5 @@
 export { default as BoardScene } from "./BoardScene";
+export { default as CameraModal } from "./CameraModal";
 export { default as ColorPalette } from "./ColorPalette";
 export { default as Icon } from "./Icon";
 export { default as LabelLayoutPanel } from "./LabelLayoutPanel";
