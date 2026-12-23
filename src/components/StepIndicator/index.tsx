@@ -1,4 +1,5 @@
 import { STEPS } from "@/constants";
+import { useMessages } from "@/i18n";
 
 interface StepIndicatorProps {
   /** 1부터 시작하는 현재 단계 */
@@ -8,10 +9,13 @@ interface StepIndicatorProps {
 }
 
 /** 진행 단계를 한 줄로 보여주는 표시. 좁은 화면에서는 현재 단계 이름만 보임 */
-const StepIndicator = ({ current, steps = STEPS }: StepIndicatorProps) => {
+const StepIndicator = ({ current, steps }: StepIndicatorProps) => {
+  const m = useMessages();
+  const items = steps ?? STEPS.map(({ key }) => m.steps[key]);
+
   return (
-    <ol className="flex items-center gap-2 sm:gap-3" aria-label={`${steps.length}단계 중 ${current}단계`}>
-      {steps.map(({ title }, index) => {
+    <ol className="flex items-center gap-2 sm:gap-3" aria-label={m.stepIndicator(current, items.length)}>
+      {items.map(({ title }, index) => {
         const step = index + 1;
         const isCurrent = step === current;
         const isPassed = step <= current;

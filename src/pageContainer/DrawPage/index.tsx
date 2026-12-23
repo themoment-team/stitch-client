@@ -36,6 +36,7 @@ import {
   SMALL_SECONDARY_BUTTON_STYLES,
 } from "@/constants";
 import { useCountdown, useDrawingHistory, useImageDrop } from "@/hooks";
+import { useMessages } from "@/i18n";
 import { DRAW_TOOL, type Drawing, type DrawTool, type ShapeTool, STEP } from "@/types";
 import { type Cell, getEllipseCells, getLineCells, getMainColors, getRectCells, isEmptyPixels } from "@/utils";
 
@@ -85,6 +86,7 @@ const DrawPage = ({
   onBack,
   onNext,
 }: DrawPageProps) => {
+  const m = useMessages();
   const { drawing, canUndo, startStroke, paint, drawShape, endStroke, fill, undo, reset } = useDrawingHistory(initialDrawing);
   const { remaining, isOver } = useCountdown(endAt, DRAW_TIME_LIMIT);
   const [tool, setTool] = useState<DrawTool>(DRAW_TOOL.PEN);
@@ -250,7 +252,7 @@ const DrawPage = ({
     <StepCard size="wide">
       <StepHeader
         current={getStepNumber(STEP.DRAW)}
-        title="자유롭게 그려보세요"
+        title={m.draw.title}
         onBack={() => onBack(drawing, guide)}
         backDisabled={!canGoBack}
         aside={<Timer remaining={remaining} paused={!isStarted} />}
@@ -280,29 +282,27 @@ const DrawPage = ({
               >
                 <Icon name="image" className={`size-8 ${isImageLoading ? "animate-pulse" : ""}`} />
                 <span className="text-sm font-semibold">
-                  {isImageLoading ? "이미지를 도안으로 바꾸는 중이에요" : "여기에 놓으면 도안으로 깔려요"}
+                  {isImageLoading ? m.draw.imageLoading : m.draw.imageDrop}
                 </span>
               </div>
             )}
             {!isStarted && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-3xl bg-background/70 p-6 text-center backdrop-blur-[2px]">
                 <p className="text-sm font-medium text-muted sm:text-base">
-                  아직 시간은 흐르지 않아요.
+                  {m.draw.notStartedLine1}
                   <br />
-                  시작을 누르면 {DRAW_TIME_LIMIT / 60}분 타이머가 시작돼요.
+                  {m.draw.notStartedLine2(DRAW_TIME_LIMIT / 60)}
                 </p>
                 <button type="button" onClick={onTimerStart} className={`${PRIMARY_BUTTON_STYLES} min-w-32`}>
                   <Icon name="clock" className="size-5" />
-                  타이머 시작
+                  {m.draw.startTimer}
                 </button>
               </div>
             )}
           </div>
           {isOver && (
             <p className="text-sm font-medium text-danger" role="status">
-              {isDraftLoading
-                ? "시간이 끝났어요. AI 도안이 완성되면 다음 단계로 넘어갈 수 있어요."
-                : "시간이 끝났어요. 다음 단계로 넘어가주세요."}
+              {isDraftLoading ? m.draw.timeOverWaitDraft : m.common.timeOverNext}
             </p>
           )}
         </section>
@@ -310,51 +310,51 @@ const DrawPage = ({
         <aside className="mx-auto flex w-full max-w-[34rem] flex-col gap-6 text-left">
           {!isStarted && (
             <p className="text-sm font-medium text-muted" role="status">
-              타이머를 시작하면 도안·도구를 쓸 수 있어요.
+              {m.draw.lockedHint}
             </p>
           )}
           {/* 그리는 내내 쓰는 도구·색상을 위에 두어, 화면을 내리지 않고 색을 골라 바로 이어 그릴 수 있게 함
               AI 도안·이미지 가져오기는 처음에 한 번 쓰는 기능이라 아래에 둠 */}
           <fieldset className="flex flex-col gap-3">
-            <legend className="mb-3 text-sm font-semibold text-muted">도구</legend>
+            <legend className="mb-3 text-sm font-semibold text-muted">{m.common.tools}</legend>
             <div className="grid grid-cols-3 gap-3">
               <ToolButton
-                label="펜"
+                label={m.tools.pen}
                 icon="pen"
                 onClick={() => setTool(DRAW_TOOL.PEN)}
                 active={tool === DRAW_TOOL.PEN}
                 disabled={isLocked}
               />
               <ToolButton
-                label="지우개"
+                label={m.tools.eraser}
                 icon="eraser"
                 onClick={() => setTool(DRAW_TOOL.ERASER)}
                 active={tool === DRAW_TOOL.ERASER}
                 disabled={isLocked}
               />
               <ToolButton
-                label="채우기"
+                label={m.tools.fill}
                 icon="fill"
                 onClick={() => setTool(DRAW_TOOL.FILL)}
                 active={tool === DRAW_TOOL.FILL}
                 disabled={isLocked}
               />
               <ToolButton
-                label="직선"
+                label={m.tools.line}
                 icon="line"
                 onClick={() => setTool(DRAW_TOOL.LINE)}
                 active={tool === DRAW_TOOL.LINE}
                 disabled={isLocked}
               />
               <ToolButton
-                label="사각형"
+                label={m.tools.rect}
                 icon="square"
                 onClick={() => setTool(DRAW_TOOL.RECT)}
                 active={tool === DRAW_TOOL.RECT}
                 disabled={isLocked}
               />
               <ToolButton
-                label="원"
+                label={m.tools.ellipse}
                 icon="circle"
                 onClick={() => setTool(DRAW_TOOL.ELLIPSE)}
                 active={tool === DRAW_TOOL.ELLIPSE}
@@ -362,22 +362,22 @@ const DrawPage = ({
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <ToolButton label="되돌리기" icon="undo" onClick={undo} disabled={isLocked || !canUndo} />
-              <ToolButton label="초기화" icon="reset" onClick={reset} disabled={isLocked || isEmpty} />
+              <ToolButton label={m.common.undo} icon="undo" onClick={undo} disabled={isLocked || !canUndo} />
+              <ToolButton label={m.common.reset} icon="reset" onClick={reset} disabled={isLocked || isEmpty} />
             </div>
             {/* 펜·채우기·도형은 빈 칸에만 칠해지므로, 색을 바꾸는 방법을 미리 알려 줌 */}
             <p className="text-xs font-medium text-subtle">
-              이미 칠한 칸은 지우개로 지운 뒤 다시 칠할 수 있어요
+              {m.common.eraserHint}
             </p>
           </fieldset>
 
           <fieldset className="flex flex-col gap-3">
-            <legend className="mb-3 text-sm font-semibold text-muted">색상</legend>
+            <legend className="mb-3 text-sm font-semibold text-muted">{m.common.colors}</legend>
             <ColorPalette
               value={color}
               onChange={handleColorChange}
               suggestedColors={guideColors}
-              suggestedLabel="도안 색상"
+              suggestedLabel={m.draw.guideColors}
               suggestedSource={guide}
               disabled={isLocked}
               onPickerOpenChange={setIsColorPickerOpen}
@@ -387,10 +387,10 @@ const DrawPage = ({
           <form className="flex flex-col gap-3" onSubmit={handleGenerateDraft}>
             <div className="flex items-center justify-between">
               <label htmlFor="draft-keyword" className="text-sm font-semibold text-muted">
-                AI 도안
+                {m.draw.aiDraft}
               </label>
               <span className="text-xs font-medium text-subtle">
-                AI 생성 {aiDraftRemaining}/{AI_DRAFT_LIMIT}회 남음
+                {m.draw.aiDraftRemaining(aiDraftRemaining, AI_DRAFT_LIMIT)}
               </span>
             </div>
             <div className="flex gap-3">
@@ -399,7 +399,7 @@ const DrawPage = ({
                 type="text"
                 value={keyword}
                 onChange={(event) => setKeyword(event.target.value)}
-                placeholder="예) 웃는 고양이"
+                placeholder={m.draw.aiDraftPlaceholder}
                 maxLength={DRAFT_KEYWORD_MAX_LENGTH}
                 disabled={isLocked || isDraftLoading}
                 className={inputStyles}
@@ -410,12 +410,12 @@ const DrawPage = ({
                 className={`${SMALL_PRIMARY_BUTTON_STYLES} shrink-0`}
               >
                 <Icon name="sparkles" className="size-4" />
-                {isDraftLoading ? "그리는 중" : "생성"}
+                {isDraftLoading ? m.draw.generating : m.draw.generate}
               </button>
             </div>
             {isDraftLoading && (
               <p className="text-xs font-medium text-muted" role="status">
-                AI가 도안을 그리고 있어요. 10~15초 정도 걸리고, 완성되면 캔버스에 연하게 깔려요.
+                {m.draw.draftLoading}
               </p>
             )}
             {guide && (
@@ -425,38 +425,38 @@ const DrawPage = ({
                   onClick={() => setIsGuideVisible((prev) => !prev)}
                   className={SMALL_SECONDARY_BUTTON_STYLES}
                 >
-                  {isGuideVisible ? "도안 숨기기" : "도안 보이기"}
+                  {isGuideVisible ? m.draw.hideGuide : m.draw.showGuide}
                 </button>
                 <button type="button" onClick={() => setGuide(null)} className={SMALL_SECONDARY_BUTTON_STYLES}>
-                  도안 지우기
+                  {m.draw.clearGuide}
                 </button>
               </div>
             )}
             {draftStatus === "blocked" && (
               <p className="text-xs font-medium text-danger" role="alert">
-                이 키워드로는 도안을 만들 수 없어요. 다른 키워드를 입력해주세요.
+                {m.draw.draftBlocked}
               </p>
             )}
             {draftStatus === "limit" && (
               <p className="text-xs font-medium text-danger" role="alert">
-                AI 생성은 {AI_DRAFT_LIMIT}번까지 할 수 있어요. 고양이, 하트처럼 준비된 도안은 계속 쓸 수 있어요.
+                {m.draw.draftLimit(AI_DRAFT_LIMIT)}
               </p>
             )}
             {draftStatus === "dailyLimit" && (
               <p className="text-xs font-medium text-danger" role="alert">
-                오늘 AI를 쓸 수 있는 횟수가 모두 찼어요. 고양이, 하트처럼 준비된 도안은 계속 쓸 수 있어요.
+                {m.draw.draftDailyLimit}
               </p>
             )}
             {draftStatus === "error" && (
               <p className="text-xs font-medium text-danger" role="alert">
-                도안을 불러오지 못했어요. 잠시 후 다시 시도해주세요.
+                {m.draw.draftError}
               </p>
             )}
           </form>
 
           <form className="flex flex-col gap-3" onSubmit={handleSearchImage}>
             <label htmlFor="image-keyword" className="text-sm font-semibold text-muted">
-              이미지로 그리기
+              {m.draw.imageTitle}
             </label>
             <div className="flex gap-3">
               <input
@@ -464,7 +464,7 @@ const DrawPage = ({
                 type="text"
                 value={imageKeyword}
                 onChange={(event) => setImageKeyword(event.target.value)}
-                placeholder="예) 피카츄"
+                placeholder={m.draw.imagePlaceholder}
                 maxLength={IMAGE_SEARCH_KEYWORD_MAX_LENGTH}
                 disabled={isLocked}
                 className={inputStyles}
@@ -475,7 +475,7 @@ const DrawPage = ({
                 className={`${SMALL_PRIMARY_BUTTON_STYLES} shrink-0`}
               >
                 <Icon name="search" className="size-4" />
-                검색
+                {m.draw.search}
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -486,31 +486,31 @@ const DrawPage = ({
                 className={SMALL_SECONDARY_BUTTON_STYLES}
               >
                 <Icon name="image" className="size-4" />
-                파일 올리기
+                {m.draw.uploadFile}
               </button>
               <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleFileChange} />
             </div>
             <p className="text-xs text-subtle">
-              검색 창의 이미지를 캔버스로 끌어오거나, 복사해서 Ctrl+V로 붙여넣으면 도안으로 깔려요.
+              {m.draw.imageHint}
             </p>
             {imageStatus === "unsupported" && (
               <p className="text-xs font-medium text-danger" role="alert">
-                이 이미지는 불러올 수 없어요. 다른 이미지를 골라주세요.
+                {m.draw.imageUnsupported}
               </p>
             )}
             {imageStatus === "tooLarge" && (
               <p className="text-xs font-medium text-danger" role="alert">
-                이미지가 너무 커요. 다른 이미지를 골라주세요.
+                {m.draw.imageTooLarge}
               </p>
             )}
             {imageStatus === "dailyLimit" && (
               <p className="text-xs font-medium text-danger" role="alert">
-                오늘 이미지를 불러올 수 있는 횟수가 모두 찼어요. 파일로 올리거나 복사해서 붙여넣어주세요.
+                {m.draw.imageDailyLimit}
               </p>
             )}
             {imageStatus === "error" && (
               <p className="text-xs font-medium text-danger" role="alert">
-                이미지를 불러오지 못했어요. 다른 이미지를 고르거나, 복사해서 붙여넣어주세요.
+                {m.draw.imageError}
               </p>
             )}
           </form>
@@ -519,34 +519,30 @@ const DrawPage = ({
       </div>
 
       <StepButton variant="next" onClick={() => onNext(drawing, guide)} disabled={!canGoNext}>
-        다음
+        {m.common.next}
       </StepButton>
 
       {isWarningOpen && (
         <TimerModal
-          title={`${DRAW_TIME_WARNING / 60}분 남았어요`}
-          description="남은 시간 안에 그림을 마무리해주세요."
+          title={m.draw.warningTitle(DRAW_TIME_WARNING / 60)}
+          description={m.draw.warningDescription}
           remaining={remaining}
           urgent
           onClose={closeWarning}
-          closeLabel="계속 그리기"
+          closeLabel={m.draw.keepDrawing}
           // 알림을 확인하는 동안에도 시간이 흐르므로 누르지 않아도 잠시 뒤 닫혀 그리기로 돌아가게 함
           autoCloseMs={DRAW_TIME_WARNING_MODAL_MS}
         />
       )}
       {isOverModalOpen && (
         <TimerModal
-          title="시간이 끝났어요"
-          description={
-            isDraftLoading
-              ? "AI 도안이 완성되면 다음 단계로 넘어갈 수 있어요."
-              : "그린 그림으로 다음 단계를 진행해주세요."
-          }
+          title={m.draw.overTitle}
+          description={isDraftLoading ? m.draw.overWaitDraft : m.draw.overDescription}
           remaining={0}
           urgent
           onClose={closeOverModal}
-          closeLabel="그림 보기"
-          action={{ label: "다음 단계로", onClick: () => onNext(drawing, guide), disabled: !canGoNext }}
+          closeLabel={m.draw.viewDrawing}
+          action={{ label: m.draw.goNext, onClick: () => onNext(drawing, guide), disabled: !canGoNext }}
         />
       )}
     </StepCard>

@@ -1,3 +1,4 @@
+import { useMessages } from "@/i18n";
 import StepButton from "../StepButton";
 import StepIndicator from "../StepIndicator";
 
@@ -16,6 +17,8 @@ interface StepHeaderProps {
 }
 
 const StepHeader = ({ current, title, description, onBack, backDisabled = false, aside, steps }: StepHeaderProps) => {
+  const m = useMessages();
+
   return (
     <header className="flex w-full flex-col items-center gap-5">
       <StepIndicator current={current} steps={steps} />
@@ -23,7 +26,7 @@ const StepHeader = ({ current, title, description, onBack, backDisabled = false,
         <div className="justify-self-start">
           {onBack && (
             <StepButton variant="back" onClick={onBack} disabled={backDisabled}>
-              이전
+              {m.common.back}
             </StepButton>
           )}
         </div>

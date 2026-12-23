@@ -1,6 +1,7 @@
 import { PixelCanvas, StepButton, StepCard, StepHeader, Timer, ToolButton } from "@/components";
 import { DRAW_TIME_LIMIT, getStepNumber, PALETTE } from "@/constants";
 import { useCountdown, useDrawingHistory } from "@/hooks";
+import { useMessages } from "@/i18n";
 import { GRID_SIZES, type GridSize, STEP } from "@/types";
 import { createEmptyPixels } from "@/utils";
 
@@ -23,6 +24,7 @@ const TEST_PEN_COLOR = PALETTE[0];
  * 크기마다 칸이 얼마나 촘촘한지 직접 선을 그어 확인해 볼 수 있고, 연습한 선은 그리기 단계로 가져가지 않음
  */
 const SizePage = ({ initialSize, endAt, hasWork, onBack, onNext }: SizePageProps) => {
+  const m = useMessages();
   // 크기별로 그어 본 선을 보관해 두므로 크기를 오가며 비교할 수 있음
   const { drawing, startStroke, paint, endStroke, resetAll, resize } = useDrawingHistory({
     size: initialSize,
@@ -42,7 +44,7 @@ const SizePage = ({ initialSize, endAt, hasWork, onBack, onNext }: SizePageProps
     <StepCard size="wide">
       <StepHeader
         current={getStepNumber(STEP.SIZE)}
-        title="캔버스 크기를 골라주세요"
+        title={m.size.title}
         onBack={onBack}
         aside={<Timer remaining={remaining} paused={!isStarted} />}
       />
@@ -61,7 +63,7 @@ const SizePage = ({ initialSize, endAt, hasWork, onBack, onNext }: SizePageProps
 
         <aside className="mx-auto flex w-full max-w-[34rem] flex-col gap-6 text-left">
           <fieldset className="flex flex-col gap-3">
-            <legend className="mb-3 text-sm font-semibold text-muted">캔버스 크기</legend>
+            <legend className="mb-3 text-sm font-semibold text-muted">{m.size.legend}</legend>
             <div className="grid grid-cols-3 gap-3">
               {GRID_SIZES.map((gridSize) => (
                 <ToolButton
@@ -75,29 +77,27 @@ const SizePage = ({ initialSize, endAt, hasWork, onBack, onNext }: SizePageProps
             </div>
           </fieldset>
 
-          <ToolButton label="선 모두 지우기" icon="reset" onClick={resetAll} />
+          <ToolButton label={m.size.clearLines} icon="reset" onClick={resetAll} />
 
           {/* 사용법은 부스에서 직접 설명하므로 길게 안내하지 않음
               다만 직원 없이 혼자 쓰는 사람이 여기서 그은 선이 사라진다고 놀라지 않도록 한 줄은 남김 */}
-          <p className="text-xs text-subtle">여기서 그은 선은 연습용이라 다음 단계에 남지 않아요.</p>
+          <p className="text-xs text-subtle">{m.size.practiceHint}</p>
 
           {/* 그림을 잃을 수 있는 경우의 경고. 해당 없으면 비어 있다가 생길 때 바로 읽히도록 영역은 늘 둠 */}
           <div className="flex flex-col gap-2 text-sm font-medium" role="status">
             {isOver && (
               <p className="text-danger">
-                {isSizeLocked
-                  ? `시간이 끝났어요. 그리던 ${initialSize}×${initialSize} 크기로 다음 단계로 넘어가주세요.`
-                  : "시간이 끝났어요. 다음 단계로 넘어가주세요."}
+                {isSizeLocked ? m.size.timeOverLocked(initialSize) : m.common.timeOverNext}
               </p>
             )}
-            {willDiscardWork && <p className="text-danger">크기를 바꾸면 그리던 그림과 도안이 지워져요.</p>}
+            {willDiscardWork && <p className="text-danger">{m.size.discardWarning}</p>}
           </div>
         </aside>
       </div>
 
       {/* 그리던 그림이 지워지는 경우엔 버튼 문구로도 한 번 더 알림 (좁은 화면에서도 이 문구는 보임) */}
       <StepButton variant="next" onClick={() => onNext(size)} disabled={isSizeLocked && size !== initialSize}>
-        {willDiscardWork ? `${size}×${size}로 새로 그리기` : `${size}×${size}로 그리기`}
+        {willDiscardWork ? m.size.drawNew(size) : m.size.draw(size)}
       </StepButton>
     </StepCard>
   );

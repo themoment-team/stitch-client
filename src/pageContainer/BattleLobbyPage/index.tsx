@@ -4,10 +4,10 @@ import { Icon, StepCard, StepHeader } from "@/components";
 import {
   BATTLE_CODE_LENGTH,
   BATTLE_DRAW_SECONDS,
-  BATTLE_STEPS,
   PRIMARY_BUTTON_STYLES,
   SECONDARY_BUTTON_STYLES,
 } from "@/constants";
+import { type Messages, useMessages } from "@/i18n";
 import type { BattleRoomState, BattleSession } from "@/types";
 
 interface BattleLobbyPageProps {
@@ -21,14 +21,21 @@ type LobbyStatus = "idle" | "creating" | "joining";
 const inputStyles =
   "w-full min-w-0 rounded-2xl bg-background px-4 py-3 text-center text-2xl font-bold tracking-[0.5em] text-ink tabular-nums shadow-[inset_3px_3px_6px_var(--neu-dark),inset_-3px_-3px_6px_var(--neu-light)] outline-none placeholder:tracking-normal placeholder:text-base placeholder:font-normal placeholder:text-subtle focus-visible:ring-2 focus-visible:ring-(--accent-dark) disabled:opacity-40";
 
-const getErrorMessage = (error: unknown) => {
-  if (error instanceof RateLimitError) return "오늘 만들 수 있는 방이 모두 찼어요. 내일 다시 이용해주세요.";
-  if (error instanceof BattleRequestError && error.status < 500) return error.message;
-  return "연결하지 못했어요. 잠시 후 다시 시도해주세요.";
+/**
+ * 서버는 한국어 안내를 보내므로, 화면 언어에 맞게 사람이 마주칠 수 있는 경우만 상태 코드로 골라 보여줌
+ * (코드 형식 오류는 입력칸이 숫자·자릿수를 맞춘 뒤에만 보내므로 생기지 않음)
+ */
+const getErrorMessage = (error: unknown, t: Messages["battle"]["lobby"]) => {
+  if (error instanceof RateLimitError) return t.dailyLimit;
+  if (error instanceof BattleRequestError && error.status === 404) return t.codeNotFound;
+  if (error instanceof BattleRequestError && error.status === 409) return t.roomFull;
+  return t.error;
 };
 
 /** 같이 하기 1단계. 방을 만들거나, 상대가 만든 방의 코드를 입력해 들어감 */
 const BattleLobbyPage = ({ onEnter, onBack }: BattleLobbyPageProps) => {
+  const m = useMessages();
+  const t = m.battle.lobby;
   const [code, setCode] = useState("");
   const [status, setStatus] = useState<LobbyStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -42,7 +49,7 @@ const BattleLobbyPage = ({ onEnter, onBack }: BattleLobbyPageProps) => {
     try {
       onEnter(await request());
     } catch (error) {
-      setErrorMessage(getErrorMessage(error));
+      setErrorMessage(getErrorMessage(error, t));
       setStatus("idle");
     }
   };
@@ -57,16 +64,16 @@ const BattleLobbyPage = ({ onEnter, onBack }: BattleLobbyPageProps) => {
     <StepCard size="wide">
       <StepHeader
         current={1}
-        steps={BATTLE_STEPS}
-        title="같이 하기"
-        description={`같은 주제를 ${BATTLE_DRAW_SECONDS}초 동안 그리고, AI 채점에서 이긴 사람만 스티커를 만들어요.`}
+        steps={m.battle.steps}
+        title={t.title}
+        description={t.description(BATTLE_DRAW_SECONDS)}
         onBack={onBack}
         backDisabled={isBusy}
       />
 
       <div className="flex w-full max-w-md flex-col items-center gap-6">
         <section className="flex w-full flex-col gap-3 text-left">
-          <h2 className="text-sm font-semibold text-muted">방을 만들고 상대를 기다릴게요</h2>
+          <h2 className="text-sm font-semibold text-muted">{t.createHeading}</h2>
           <button
             type="button"
             onClick={() => enter("creating", createBattleRoom)}
@@ -74,19 +81,19 @@ const BattleLobbyPage = ({ onEnter, onBack }: BattleLobbyPageProps) => {
             className={PRIMARY_BUTTON_STYLES}
           >
             <Icon name="users" className="size-5" />
-            {status === "creating" ? "방을 만드는 중" : "방 만들기"}
+            {status === "creating" ? t.creating : t.create}
           </button>
         </section>
 
         <div className="flex w-full items-center gap-3 text-xs font-medium text-subtle" aria-hidden>
           <span className="h-px flex-1 bg-hairline" />
-          또는
+          {t.or}
           <span className="h-px flex-1 bg-hairline" />
         </div>
 
         <form className="flex w-full flex-col gap-3 text-left" onSubmit={handleJoin}>
           <label htmlFor="battle-code" className="text-sm font-semibold text-muted">
-            상대가 알려준 코드로 들어갈게요
+            {t.joinHeading}
           </label>
           <input
             id="battle-code"
@@ -96,12 +103,12 @@ const BattleLobbyPage = ({ onEnter, onBack }: BattleLobbyPageProps) => {
             value={code}
             // 숫자만 남기고 자릿수를 넘으면 자름
             onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, BATTLE_CODE_LENGTH))}
-            placeholder={`숫자 ${BATTLE_CODE_LENGTH}자리`}
+            placeholder={t.codePlaceholder(BATTLE_CODE_LENGTH)}
             disabled={isBusy}
             className={inputStyles}
           />
           <button type="submit" disabled={isBusy || !isCodeComplete} className={SECONDARY_BUTTON_STYLES}>
-            {status === "joining" ? "들어가는 중" : "입장하기"}
+            {status === "joining" ? t.joining : t.join}
           </button>
         </form>
 

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Icon, StepCard } from "@/components";
 import { PRIMARY_BUTTON_STYLES } from "@/constants";
+import { useMessages } from "@/i18n";
 import type { Drawing } from "@/types";
 import { drawingToPngDataUrl } from "@/utils";
 
@@ -24,6 +25,7 @@ const dataUrlToFile = (dataUrl: string) => {
 
 /** 인쇄물의 QR 코드로 들어와 내 그림을 흰 배경 PNG로 저장하는 페이지 */
 const SharePage = ({ drawing }: SharePageProps) => {
+  const m = useMessages();
   const imageRef = useRef<HTMLImageElement>(null);
 
   // 캔버스가 아닌 이미지로 보여줘야 버튼이 안 되는 인앱 브라우저에서도 길게 눌러 저장할 수 있음
@@ -57,13 +59,13 @@ const SharePage = ({ drawing }: SharePageProps) => {
 
   return (
     <StepCard>
-      <h1 className="text-2xl font-bold tracking-tight text-ink">내가 만든 스티커</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-ink">{m.share.title}</h1>
 
       <div className="w-full max-w-72 rounded-3xl bg-background p-3 shadow-[5px_5px_10px_var(--neu-dark),-5px_-5px_10px_var(--neu-light)]">
         {/* eslint-disable-next-line @next/next/no-img-element -- 브라우저에서 만든 data URL이라 최적화 대상이 아님 */}
         <img
           ref={imageRef}
-          alt="내가 만든 그림"
+          alt={m.share.imageAlt}
           className="aspect-square w-full rounded-2xl bg-white [image-rendering:pixelated]"
         />
       </div>
@@ -71,9 +73,9 @@ const SharePage = ({ drawing }: SharePageProps) => {
       <div className="flex flex-col items-center gap-3">
         <button type="button" onClick={handleSave} className={PRIMARY_BUTTON_STYLES}>
           <Icon name="download" className="size-4" />
-          이미지 저장하기
+          {m.share.save}
         </button>
-        <p className="text-xs font-medium text-subtle">저장이 안 되면 그림을 길게 눌러 저장해주세요.</p>
+        <p className="text-xs font-medium text-subtle">{m.share.saveHint}</p>
       </div>
     </StepCard>
   );

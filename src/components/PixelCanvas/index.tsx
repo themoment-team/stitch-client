@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useMessages } from "@/i18n";
 import type { Drawing, Pixels } from "@/types";
 import { type Cell, getLineCells } from "@/utils";
 
@@ -44,6 +45,7 @@ const PixelCanvas = ({
   isColorPickerOpen = false,
   onColorPickerDismiss,
 }: PixelCanvasProps) => {
+  const m = useMessages();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // 그리는 중인 포인터. 펜슬로 그리는 중 손바닥 터치 같은 다른 입력은 무시
   const activePointerIdRef = useRef<number | null>(null);
@@ -221,7 +223,7 @@ const PixelCanvas = ({
       // 길게 눌러 뜬 메뉴나 화면 가장자리 제스처처럼 pointerup 없이 포인터를 놓치는 경우가 있어,
       // 그대로 두면 그리는 중으로 남아 이후 터치를 모두 무시하므로 획을 끝냄
       onLostPointerCapture={handlePointerEnd}
-      aria-label={`${size}×${size} 픽셀 그림판`}
+      aria-label={m.pixelCanvas(size)}
     />
   );
 };

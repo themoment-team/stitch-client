@@ -27,19 +27,11 @@ export const BATTLE_SUBMIT_GRACE_SECONDS = 5;
 /** 방 상태를 다시 받아오는 간격(ms). 두 명뿐이라 짧게 잡아도 부담이 적음 */
 export const BATTLE_POLL_MS = 1000;
 
-/** 대결 진행 단계. 단계 표시에 씀 */
-export const BATTLE_STEPS = [
-  { title: "연결" },
-  { title: "주제 공개" },
-  { title: "그리기" },
-  { title: "AI 채점" },
-  { title: "결과" },
-] as const;
-
 /**
  * 무작위로 고르는 대결 주제
  * 16칸에 짧은 시간 안에 그릴 수 있도록 모양이 단순하고 누구나 아는 것만 넣고,
  * 저작권이 있는 캐릭터는 넣지 않음
+ * 서버가 한국어 주제를 저장하고 AI도 한국어로 채점하므로, 다른 언어 화면은 i18n의 battle.topics로 바꿔 보여줌
  */
 export const BATTLE_TOPICS = [
   "고양이",

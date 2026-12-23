@@ -1,5 +1,6 @@
 import { useCallback, useId, useState } from "react";
 import { PALETTE } from "@/constants";
+import { useMessages } from "@/i18n";
 import ToolButton from "../ToolButton";
 
 interface ColorPaletteProps {
@@ -25,19 +26,21 @@ const swatchStyles =
 
 interface SwatchProps {
   color: string;
+  /** 화면 낭독기가 읽을 이름 */
+  label: string;
   selected: boolean;
   disabled: boolean;
   onSelect: (color: string) => void;
 }
 
-const Swatch = ({ color, selected, disabled, onSelect }: SwatchProps) => (
+const Swatch = ({ color, label, selected, disabled, onSelect }: SwatchProps) => (
   <button
     type="button"
     className={`${swatchStyles} border border-black/5 ${selected ? selectedStyles : ""}`}
     style={{ backgroundColor: color }}
     onClick={() => onSelect(color)}
     disabled={disabled}
-    aria-label={`색상 ${color}`}
+    aria-label={label}
     aria-pressed={selected}
   />
 );
@@ -53,7 +56,8 @@ const ColorPalette = ({
 }: ColorPaletteProps) => {
   const tabsLabelId = useId();
   // 빈 문자열을 넘겨도 이름 없는 버튼이 되지 않도록 함
-  const suggestedTabLabel = suggestedLabel || "추가 색상";
+  const m = useMessages();
+  const suggestedTabLabel = suggestedLabel || m.palette.suggestedFallback;
 
   const hasSuggested = suggestedColors.length > 0;
   // 새 도안이 생기면(추가 색의 출처가 바뀌면) 바로 따라 그릴 수 있도록 추가 색 탭을 먼저 보여줌
@@ -94,9 +98,9 @@ const ColorPalette = ({
         // 두 팔레트를 한 번에 하나만 보여 줘, 패널이 길어져 색을 고르러 스크롤하지 않게 함
         <div role="group" aria-labelledby={tabsLabelId} className="grid grid-cols-2 gap-3">
           <span id={tabsLabelId} className="sr-only">
-            보여줄 팔레트
+            {m.palette.tabsLabel}
           </span>
-          <ToolButton label="기본" onClick={() => setShowSuggested(false)} active={!isSuggestedTab} disabled={disabled} />
+          <ToolButton label={m.palette.basicTab} onClick={() => setShowSuggested(false)} active={!isSuggestedTab} disabled={disabled} />
           <ToolButton
             label={suggestedTabLabel}
             onClick={() => setShowSuggested(true)}
@@ -110,11 +114,11 @@ const ColorPalette = ({
           선택기가 열린 채로 탭이 바뀌어도 닫힘 신호를 놓치지 않고, 도안 색 탭에서도 직접 고를 수 있음 */}
       <div
         role="group"
-        aria-label={isSuggestedTab ? suggestedTabLabel : "기본 색상"}
+        aria-label={isSuggestedTab ? suggestedTabLabel : m.palette.basicGrid}
         className="grid grid-cols-6 justify-items-center gap-3"
       >
         {visibleColors.map((color) => (
-          <Swatch key={color} color={color} selected={value === color} disabled={disabled} onSelect={onChange} />
+          <Swatch key={color} color={color} label={m.palette.swatch(color)} selected={value === color} disabled={disabled} onSelect={onChange} />
         ))}
 
         <label
@@ -136,7 +140,7 @@ const ColorPalette = ({
             onClick={() => onPickerOpenChange?.(true)}
             disabled={disabled}
           />
-          <span className="sr-only">색상 직접 선택</span>
+          <span className="sr-only">{m.palette.custom}</span>
         </label>
       </div>
     </div>
