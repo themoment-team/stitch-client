@@ -191,7 +191,8 @@ const DrawPage = ({
   };
 
   const { isDragging } = useImageDrop({
-    disabled: isLocked || isDraftLoading || isImageLoading,
+    // 카메라 모달이 열려 있는 동안 붙여넣기·끌어다 놓기로 모달 뒤에서 변환이 시작되면, 찍은 사진이 그 변환에 막혀 사라지므로 막음
+    disabled: isLocked || isDraftLoading || isImageLoading || isCameraOpen,
     onImage: handleImportImage,
   });
 
@@ -220,6 +221,8 @@ const DrawPage = ({
   };
 
   const handleCapturePhoto = (photo: Blob) => {
+    // 변환·도안 요청이 돌고 있으면 도안을 깔 수 없으므로, 사진이 조용히 버려지지 않게 모달을 남겨 둠
+    if (isConvertingImageRef.current || isRequestingDraftRef.current) return;
     setIsCameraOpen(false);
     handleImportImage(photo);
   };

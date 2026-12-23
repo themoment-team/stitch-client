@@ -9,7 +9,22 @@ interface CameraModalProps {
   onClose: () => void;
 }
 
-type CameraStatus = "starting" | "live" | "captured" | "denied" | "unavailable" | "error";
+type CameraStatus =
+  | "starting"
+  | "live"
+  /** 카메라는 켜져 있는데 사진을 만들지 못함. 미리보기를 그대로 두고 바로 다시 찍을 수 있음 */
+  | "captureFailed"
+  | "captured"
+  | "denied"
+  | "unavailable"
+  /** 켜져 있던 카메라가 끊김 (카메라를 뽑음, 다른 프로그램이 가져감, 권한 회수 등) */
+  | "disconnected"
+  | "error";
+
+/** 카메라가 켜져 있어야 하는 상태. 사진을 확인하는 동안과 오류 상태에서는 카메라를 끔 */
+const CAMERA_ON_STATUSES: CameraStatus[] = ["starting", "live", "captureFailed"];
+/** 찍기 버튼을 누를 수 있는 상태 */
+const SHUTTER_STATUSES: CameraStatus[] = ["live", "captureFailed"];
 
 /** 찍기를 누르고 자세를 잡을 시간(초). 부스에서는 화면을 누른 사람이 그대로 찍히는 경우가 많음 */
 const COUNTDOWN_SECONDS = 3;
@@ -20,6 +35,7 @@ const PHOTO_MAX_SIZE = 1024;
 const ERROR_MESSAGES: Partial<Record<CameraStatus, string>> = {
   denied: "카메라 권한이 막혀 있어요. 주소창의 카메라 아이콘에서 허용한 뒤 다시 열어주세요.",
   unavailable: "사용할 수 있는 카메라가 없어요. 카메라가 연결되어 있는지 확인해주세요.",
+  disconnected: "카메라 연결이 끊겼어요. 카메라를 확인한 뒤 다시 열어주세요.",
   error: "카메라를 켜지 못했어요. 다른 프로그램이 카메라를 쓰고 있다면 끄고 다시 열어주세요.",
 };
 
@@ -40,7 +56,8 @@ const getCameraErrorStatus = (error: unknown): CameraStatus => {
  */
 const captureSquare = (video: HTMLVideoElement) =>
   new Promise<Blob>((resolve, reject) => {
-    const side = Math.min(video.videoWidth, video.videoHeight);
+    // 첫 프레임이 오기 전(HAVE_CURRENT_DATA 미만)에는 크기가 0이거나 빈 화면이 찍힘
+    const side = video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA ? Math.min(video.videoWidth, video.videoHeight) : 0;
     const size = Math.min(side, PHOTO_MAX_SIZE);
     const canvas = document.createElement("canvas");
     canvas.width = size;
@@ -71,6 +88,7 @@ const CameraModal = ({ onCapture, onClose }: CameraModalProps) => {
   const [status, setStatus] = useState<CameraStatus>(() => (canUseCamera() ? "starting" : "unavailable"));
   const [countdown, setCountdown] = useState<number | null>(null);
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const isCameraOn = CAMERA_ON_STATUSES.includes(status);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -79,11 +97,20 @@ const CameraModal = ({ onCapture, onClose }: CameraModalProps) => {
     return () => dialog.close();
   }, []);
 
-  // 모달이 열려 있는 동안만 카메라를 켬. 켜지기 전에 닫혀도 늦게 받은 카메라를 바로 끔
+  // 찍을 때만 카메라를 켬. 사진을 확인하는 동안·오류·모달이 닫힐 때는 바로 끄고, '다시 찍기'면 다시 켬
+  // (한 번 허용한 권한은 다시 묻지 않음). 켜지기 전에 꺼야 하면 늦게 받은 카메라를 바로 끔
   useEffect(() => {
-    if (!canUseCamera()) return;
+    const video = videoRef.current;
+    if (!isCameraOn || !video || !canUseCamera()) return;
     let stream: MediaStream | null = null;
     let isClosed = false;
+
+    // 일부러 끈(track.stop) 경우엔 ended가 오지 않으므로, 이 이벤트는 바깥 요인으로 끊긴 경우뿐임
+    // 멈춘 화면이 찍혀 AI 변환 횟수를 쓰지 않도록 찍기를 막고 카운트다운도 멈춤
+    const handleEnded = () => {
+      setCountdown(null);
+      setStatus("disconnected");
+    };
 
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
@@ -93,7 +120,8 @@ const CameraModal = ({ onCapture, onClose }: CameraModalProps) => {
           return;
         }
         stream = mediaStream;
-        if (videoRef.current) videoRef.current.srcObject = mediaStream;
+        mediaStream.getVideoTracks().forEach((track) => track.addEventListener("ended", handleEnded));
+        video.srcObject = mediaStream;
         setStatus("live");
       })
       .catch((error: unknown) => {
@@ -102,9 +130,13 @@ const CameraModal = ({ onCapture, onClose }: CameraModalProps) => {
 
     return () => {
       isClosed = true;
-      stream?.getTracks().forEach((track) => track.stop());
+      stream?.getTracks().forEach((track) => {
+        track.removeEventListener("ended", handleEnded);
+        track.stop();
+      });
+      video.srcObject = null;
     };
-  }, []);
+  }, [isCameraOn]);
 
   useEffect(() => {
     if (!photo) return;
@@ -127,7 +159,8 @@ const CameraModal = ({ onCapture, onClose }: CameraModalProps) => {
         setPhoto({ blob, url: URL.createObjectURL(blob) });
         setStatus("captured");
       } catch {
-        setStatus("error");
+        // 카메라는 켜진 채라 미리보기로 돌아가 바로 다시 찍을 수 있게 함
+        setStatus("captureFailed");
       }
     }, 1000);
     return () => clearTimeout(timerId);
@@ -135,11 +168,13 @@ const CameraModal = ({ onCapture, onClose }: CameraModalProps) => {
 
   const handleRetake = () => {
     setPhoto(null);
-    setStatus("live");
+    // 사진을 확인하는 동안 껐던 카메라를 다시 켬
+    setStatus("starting");
   };
 
   const errorMessage = ERROR_MESSAGES[status];
   const isCountingDown = countdown !== null;
+  const canShoot = SHUTTER_STATUSES.includes(status);
 
   return (
     <dialog
@@ -172,7 +207,7 @@ const CameraModal = ({ onCapture, onClose }: CameraModalProps) => {
             playsInline
             muted
             // 거울처럼 보여야 자세를 잡기 쉬움
-            className={`size-full -scale-x-100 object-cover ${status === "live" ? "" : "invisible"}`}
+            className={`size-full -scale-x-100 object-cover ${canShoot ? "" : "invisible"}`}
           />
           {photo && status === "captured" && (
             // eslint-disable-next-line @next/next/no-img-element -- 방금 찍은 사진의 blob 주소라 이미지 최적화 대상이 아님
@@ -201,7 +236,13 @@ const CameraModal = ({ onCapture, onClose }: CameraModalProps) => {
           )}
         </div>
 
-        <p className="text-xs text-subtle">찍은 사진은 도안을 만드는 데만 쓰여요.</p>
+        {status === "captureFailed" ? (
+          <p className="text-xs font-medium text-danger" role="alert">
+            사진을 만들지 못했어요. 다시 찍어주세요.
+          </p>
+        ) : (
+          <p className="text-xs text-subtle">찍은 사진은 도안을 만드는 데만 쓰여요.</p>
+        )}
 
         <div className="flex w-full flex-wrap justify-center gap-3">
           {status === "captured" && photo ? (
@@ -221,12 +262,16 @@ const CameraModal = ({ onCapture, onClose }: CameraModalProps) => {
               <button
                 type="button"
                 onClick={() => setCountdown(COUNTDOWN_SECONDS)}
-                disabled={status !== "live" || isCountingDown}
+                disabled={!canShoot || isCountingDown}
                 className={PRIMARY_BUTTON_STYLES}
                 autoFocus
               >
                 <Icon name="camera" className="size-5" />
-                {isCountingDown ? "곧 찍혀요" : `${COUNTDOWN_SECONDS}초 뒤 찍기`}
+                {isCountingDown
+                  ? "곧 찍혀요"
+                  : status === "captureFailed"
+                    ? "다시 찍기"
+                    : `${COUNTDOWN_SECONDS}초 뒤 찍기`}
               </button>
             </>
           )}
