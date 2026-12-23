@@ -50,6 +50,18 @@ export const ko = {
     start: "시작하기",
     battle: "같이 하기",
   },
+  /** 체험 안내. 굵게 보여줄 부분(strong)의 앞뒤 문구를 나눠 두고, 굵은 부분이 없으면 strong을 비움 */
+  notice: {
+    title: "[체험 안내]",
+    items: [
+      { before: "직접 그리신 픽셀 아트는 ", strong: "개인 소장용 스티커", after: "로 출력됩니다." },
+      {
+        before: "타인의 저작물·캐릭터를 활용한 경우 ",
+        strong: "외부 판매 및 무단 배포는 불가",
+        after: "하며, 관련 책임은 제작자 본인에게 있습니다.",
+      },
+    ],
+  },
   size: {
     title: "캔버스 크기를 골라주세요",
     legend: "캔버스 크기",
