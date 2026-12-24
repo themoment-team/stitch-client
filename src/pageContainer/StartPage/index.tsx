@@ -1,5 +1,5 @@
 import { useRouter } from "next/navigation";
-import { Icon, StepButton, StepCard } from "@/components";
+import { Icon, NoticeCard, StepButton, StepCard } from "@/components";
 import { SECONDARY_BUTTON_STYLES, STEPS } from "@/constants";
 import { useMessages } from "@/i18n";
 
@@ -61,6 +61,8 @@ const StartPage = ({ onStart }: StartPageProps) => {
           {m.start.battle}
         </button>
       </div>
+
+      <NoticeCard />
     </StepCard>
   );
 };
