@@ -1,6 +1,7 @@
 import { useRouter } from "next/navigation";
 import { Icon, StepButton, StepCard } from "@/components";
 import { SECONDARY_BUTTON_STYLES, STEPS } from "@/constants";
+import { useMessages } from "@/i18n";
 
 interface StartPageProps {
   onStart: () => void;
@@ -8,6 +9,7 @@ interface StartPageProps {
 
 const StartPage = ({ onStart }: StartPageProps) => {
   const router = useRouter();
+  const m = useMessages();
 
   return (
     <StepCard>
@@ -24,26 +26,26 @@ const StartPage = ({ onStart }: StartPageProps) => {
         <div className="flex flex-col gap-2">
           <h1 className="text-4xl font-black text-ink sm:text-5xl">Stitch</h1>
           <p className="text-base font-medium text-muted sm:text-lg">
-            픽셀 그림을 그리고, AI로 다듬어
+            {m.start.introLine1}
             <br />
-            나만의 스티커로 만들어보세요.
+            {m.start.introLine2}
           </p>
         </div>
       </div>
 
       {/* 그리기 전에 전체 진행 단계를 한 번 안내 */}
       <ol className="flex w-full flex-col gap-3 text-left">
-        {STEPS.map(({ title, description }, index) => (
+        {STEPS.map(({ key }, index) => (
           <li
-            key={title}
+            key={key}
             className="flex items-center gap-4 rounded-2xl bg-background px-4 py-3 shadow-[3px_3px_6px_var(--neu-dark),-3px_-3px_6px_var(--neu-light)]"
           >
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-ink text-base font-bold text-ink">
               {index + 1}
             </span>
             <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-bold text-ink sm:text-base">{title}</span>
-              <span className="text-xs font-medium text-muted sm:text-sm">{description}</span>
+              <span className="text-sm font-bold text-ink sm:text-base">{m.steps[key].title}</span>
+              <span className="text-xs font-medium text-muted sm:text-sm">{m.steps[key].description}</span>
             </div>
           </li>
         ))}
@@ -51,12 +53,12 @@ const StartPage = ({ onStart }: StartPageProps) => {
 
       <div className="flex flex-wrap justify-center gap-3">
         <StepButton variant="next" onClick={onStart}>
-          시작하기
+          {m.start.start}
         </StepButton>
         {/* 노트북 두 대가 같은 주제로 대결하고, 이긴 사람만 스티커를 만드는 모드 */}
         <button type="button" onClick={() => router.push("/battle")} className={`${SECONDARY_BUTTON_STYLES} min-w-32`}>
           <Icon name="users" className="size-5" />
-          같이 하기
+          {m.start.battle}
         </button>
       </div>
     </StepCard>

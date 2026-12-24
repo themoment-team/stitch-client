@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { AIBlockedError, convertDrawing, RateLimitError } from "@/apis";
 import { Icon, PixelPreview, StepButton, StepCard, StepHeader } from "@/components";
 import { AI_CONVERT_LIMIT, getStepNumber, PRIMARY_BUTTON_STYLES, SECONDARY_BUTTON_STYLES } from "@/constants";
+import { useMessages } from "@/i18n";
 import { type ConvertChoice, type ConvertSnapshot, type Drawing, STEP } from "@/types";
 import { isEmptyPixels } from "@/utils";
 
@@ -35,32 +36,36 @@ interface ChoiceCardProps {
 }
 
 /** 비교해서 고를 수 있는 그림 카드. 선택되면 브랜드 포인트 색으로 표시 */
-const ChoiceCard = ({ title, className = "", selected, disabled = false, onSelect, children }: ChoiceCardProps) => (
-  <button
-    type="button"
-    onClick={onSelect}
-    disabled={disabled}
-    aria-pressed={selected}
-    className={`${cardStyles} ${className} cursor-pointer transition-all duration-200 enabled:active:scale-[0.98] disabled:cursor-default ${
-      selected
-        ? "bg-accent shadow-[5px_5px_10px_var(--accent-dark),-5px_-5px_10px_var(--accent-light)]"
-        : `bg-background ${cardShadow}`
-    }`}
-  >
-    <span className="flex items-center justify-between gap-2 px-1">
-      <span
-        className={`truncate text-sm ${selected ? "font-bold text-ink" : "font-semibold text-muted"}`}
-      >
-        {title}
+const ChoiceCard = ({ title, className = "", selected, disabled = false, onSelect, children }: ChoiceCardProps) => {
+  const m = useMessages();
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      disabled={disabled}
+      aria-pressed={selected}
+      className={`${cardStyles} ${className} cursor-pointer transition-all duration-200 enabled:active:scale-[0.98] disabled:cursor-default ${
+        selected
+          ? "bg-accent shadow-[5px_5px_10px_var(--accent-dark),-5px_-5px_10px_var(--accent-light)]"
+          : `bg-background ${cardShadow}`
+      }`}
+    >
+      <span className="flex items-center justify-between gap-2 px-1">
+        <span
+          className={`truncate text-sm ${selected ? "font-bold text-ink" : "font-semibold text-muted"}`}
+        >
+          {title}
+        </span>
+        {/* 좁은 화면에서는 제목과 겹치지 않게 숨기고, 선택 상태는 배경색으로 구분 */}
+        {selected && (
+          <span className="hidden shrink-0 text-xs font-semibold text-ink sm:inline">{m.convert.selected}</span>
+        )}
       </span>
-      {/* 좁은 화면에서는 제목과 겹치지 않게 숨기고, 선택 상태는 배경색으로 구분 */}
-      {selected && (
-        <span className="hidden shrink-0 text-xs font-semibold text-ink sm:inline">선택됨</span>
-      )}
-    </span>
-    {children}
-  </button>
-);
+      {children}
+    </button>
+  );
+};
 
 /**
  * 처음 고를 그림. 고른 도안이 지워졌거나 고른 결과가 없으면 내 그림으로, 아무것도 안 그렸는데 도안이 있으면 도안으로
@@ -89,6 +94,7 @@ const ConvertPage = ({
   onBack,
   onNext,
 }: ConvertPageProps) => {
+  const m = useMessages();
   // AI가 다듬은 결과. 다시 다듬을 때마다 쌓이고, 사용자는 내 그림을 포함해 그중 하나를 고름
   const [results, setResults] = useState<Drawing[]>(initialSnapshot?.results ?? []);
   const [choice, setChoice] = useState<ConvertChoice>(() =>
@@ -151,13 +157,13 @@ const ConvertPage = ({
     <StepCard size="wide">
       <StepHeader
         current={getStepNumber(STEP.CONVERT)}
-        title="AI로 다듬으실 건가요?"
+        title={m.convert.title}
         description={
           hasResult
-            ? "내 그림과 AI가 다듬은 그림을 비교하고 마음에 드는 걸 골라주세요."
+            ? m.convert.descriptionWithResult
             : guide
-              ? "내 그림과 AI 도안 중 출력할 그림을 고르거나, 고른 그림을 AI로 다듬어보세요."
-              : "원하면 AI가 내 그림을 더 깔끔하게 다듬어줘요."
+              ? m.convert.descriptionWithGuide
+              : m.convert.description
         }
         onBack={() => onBack({ results, choice })}
         backDisabled={isLoading}
@@ -168,32 +174,32 @@ const ConvertPage = ({
           cardCount > 2 ? "max-w-4xl sm:grid-cols-3" : "max-w-3xl"
         }`}
       >
-        <ChoiceCard title="내 그림" selected={choice === "original"} onSelect={() => handleSelect("original")}>
-          <PixelPreview drawing={drawing} label="내가 그린 그림" />
+        <ChoiceCard title={m.convert.myDrawing} selected={choice === "original"} onSelect={() => handleSelect("original")}>
+          <PixelPreview drawing={drawing} label={m.convert.myDrawingLabel} />
         </ChoiceCard>
 
         {guide && (
           <ChoiceCard
-            title="AI 도안"
+            title={m.convert.aiGuide}
             selected={choice === "guide"}
             disabled={isLoading}
             onSelect={() => handleSelect("guide")}
           >
-            <PixelPreview drawing={guide} label="AI 도안" />
+            <PixelPreview drawing={guide} label={m.convert.aiGuide} />
           </ChoiceCard>
         )}
 
         {results.map((result, index) => (
           <ChoiceCard
             key={index}
-            title={`AI 다듬기 ${index + 1}`}
+            title={m.convert.result(index + 1)}
             // 새로 다듬어진 결과가 튕기듯 나타남
             className="motion-safe:animate-pop"
             selected={choice === index}
             disabled={isLoading}
             onSelect={() => handleSelect(index)}
           >
-            <PixelPreview drawing={result} label={`AI가 다듬은 그림 ${index + 1}`} />
+            <PixelPreview drawing={result} label={m.convert.resultLabel(index + 1)} />
           </ChoiceCard>
         ))}
 
@@ -201,7 +207,7 @@ const ConvertPage = ({
         {showPendingCard && (
           <div className={`${cardStyles} bg-background ${cardShadow}`}>
             <span className="truncate px-1 text-sm font-semibold text-muted">
-              AI 다듬기 {results.length + 1}
+              {m.convert.result(results.length + 1)}
             </span>
             <div
               role={isLoading ? "status" : undefined}
@@ -218,12 +224,12 @@ const ConvertPage = ({
               <span className="px-2 text-center text-xs font-medium sm:text-sm">
                 {isLoading ? (
                   <>
-                    AI가 다듬는 중이에요
+                    {m.convert.converting}
                     <br />
-                    10~20초 정도 걸려요
+                    {m.convert.convertingTime}
                   </>
                 ) : (
-                  "아직 다듬지 않았어요"
+                  m.convert.notConverted
                 )}
               </span>
             </div>
@@ -235,11 +241,11 @@ const ConvertPage = ({
         <div className="flex flex-wrap justify-center gap-3">
           <button type="button" onClick={handleConvert} disabled={!canConvert} className={PRIMARY_BUTTON_STYLES}>
             <Icon name="sparkles" className="size-4" />
-            {hasResult ? "한 번 더 다듬기" : "AI로 다듬기"}
+            {hasResult ? m.convert.convertAgain : m.convert.convert}
           </button>
           {!hasChoices && (
             <button type="button" onClick={handleNext} disabled={isLoading} className={SECONDARY_BUTTON_STYLES}>
-              괜찮아요, 그대로 할게요
+              {m.convert.skip}
             </button>
           )}
           {hasResult && (
@@ -250,38 +256,38 @@ const ConvertPage = ({
               className={SECONDARY_BUTTON_STYLES}
             >
               <Icon name="undo" className="size-4" />
-              되돌리기
+              {m.common.undo}
             </button>
           )}
         </div>
         <span className="text-xs font-medium text-subtle">
-          AI로 다듬기 {convertRemaining}/{AI_CONVERT_LIMIT}회 남음
+          {m.convert.remaining(convertRemaining, AI_CONVERT_LIMIT)}
         </span>
         {isEmptySelected && (
           <p className="text-xs font-medium text-muted" role="status">
-            {choice === "original" ? "그린 그림이 없어서" : "고른 그림이 비어 있어서"} AI로 다듬을 수 없어요.
+            {choice === "original" ? m.convert.emptyOriginal : m.convert.emptySelected}
           </p>
         )}
         {status === "blocked" && (
           <p className="text-xs font-medium text-danger" role="alert">
-            이 그림은 AI로 다듬을 수 없어요. 고른 그림 그대로 진행해주세요.
+            {m.convert.blocked}
           </p>
         )}
         {status === "limit" && (
           <p className="text-xs font-medium text-danger" role="alert">
-            오늘 AI를 쓸 수 있는 횟수가 모두 찼어요. 고른 그림 그대로 진행해주세요.
+            {m.convert.dailyLimit}
           </p>
         )}
         {status === "error" && (
           <p className="text-xs font-medium text-danger" role="alert">
-            다듬지 못했어요. 잠시 후 다시 시도하거나 그대로 진행해주세요.
+            {m.convert.error}
           </p>
         )}
       </div>
 
       {hasChoices && (
         <StepButton variant="next" onClick={handleNext} disabled={isLoading}>
-          다음
+          {m.common.next}
         </StepButton>
       )}
     </StepCard>

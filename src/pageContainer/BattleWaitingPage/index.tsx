@@ -1,5 +1,6 @@
 import { StepCard, StepHeader } from "@/components";
-import { BATTLE_STEPS, BATTLE_WAITING_TTL_SECONDS, SECONDARY_BUTTON_STYLES } from "@/constants";
+import { BATTLE_WAITING_TTL_SECONDS, SECONDARY_BUTTON_STYLES } from "@/constants";
+import { useMessages } from "@/i18n";
 
 interface BattleWaitingPageProps {
   code: string;
@@ -8,19 +9,22 @@ interface BattleWaitingPageProps {
 
 /** 방장이 상대가 코드를 입력하기를 기다리는 화면. 상대가 들어오면 바로 주제가 공개됨 */
 const BattleWaitingPage = ({ code, onCancel }: BattleWaitingPageProps) => {
+  const m = useMessages();
+  const t = m.battle.waiting;
+
   return (
     // 5단계 표시가 들어가도록 넓은 카드를 씀
     <StepCard size="wide">
       <StepHeader
         current={1}
-        steps={BATTLE_STEPS}
-        title="상대를 기다리고 있어요"
-        description="다른 노트북에서 같이 하기를 누르고 이 코드를 입력해주세요."
+        steps={m.battle.steps}
+        title={t.title}
+        description={t.description}
       />
 
       <div className="flex flex-col items-center gap-4">
-        <span className="text-sm font-semibold text-muted">방 코드</span>
-        <div className="flex gap-2 sm:gap-3" aria-label={`방 코드 ${code.split("").join(" ")}`}>
+        <span className="text-sm font-semibold text-muted">{t.code}</span>
+        <div className="flex gap-2 sm:gap-3" aria-label={t.codeLabel(code)}>
           {code.split("").map((digit, index) => (
             <span
               key={index}
@@ -33,15 +37,15 @@ const BattleWaitingPage = ({ code, onCancel }: BattleWaitingPageProps) => {
         </div>
         <p className="flex items-center gap-2 text-sm font-medium text-muted" role="status">
           <span className="size-2 rounded-full bg-(--accent-dark) motion-safe:animate-pulse" />
-          상대가 들어오면 바로 주제가 공개돼요
+          {t.revealHint}
         </p>
         <p className="text-xs text-subtle">
-          {BATTLE_WAITING_TTL_SECONDS / 60}분 동안 아무도 들어오지 않으면 방이 닫혀요.
+          {t.ttlHint(BATTLE_WAITING_TTL_SECONDS / 60)}
         </p>
       </div>
 
       <button type="button" onClick={onCancel} className={SECONDARY_BUTTON_STYLES}>
-        방 닫기
+        {t.close}
       </button>
     </StepCard>
   );

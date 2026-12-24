@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { BattleRequestError, claimBattleReward, leaveBattleRoom, submitBattleDrawing } from "@/apis";
 import { AI_CONVERT_LIMIT, BATTLE_SUBMIT_GRACE_SECONDS } from "@/constants";
 import { useBattleRoom, useConfirmBeforeUnload } from "@/hooks";
+import { useMessages } from "@/i18n";
 import type { BattleRoomState, BattleSession, ConvertSnapshot, Drawing, Pixels } from "@/types";
 import {
   clearBattleSession,
@@ -35,6 +36,8 @@ interface BattleRoomFlowProps {
 
 /** 방에 들어간 뒤의 흐름. 서버의 방 상태를 그대로 따라 화면을 바꾸고, 승자는 기존 다듬기·출력 단계로 이어짐 */
 const BattleRoomFlow = ({ session, initialRoom, onRestart, onExit }: BattleRoomFlowProps) => {
+  const m = useMessages();
+  const t = m.battle.room;
   const { room, clockOffset, error } = useBattleRoom(session, initialRoom);
   const [submitStatus, setSubmitStatus] = useState<BattleSubmitStatus>("idle");
   // 화면이 갱신되기 전에 제출이 두 번 불려도(버튼과 자동 제출이 겹치는 등) 한 번만 보냄
@@ -141,15 +144,15 @@ const BattleRoomFlow = ({ session, initialRoom, onRestart, onExit }: BattleRoomF
   }
 
   const restartActions = {
-    primaryAction: { label: "한 판 더", onClick: onRestart },
-    secondaryAction: { label: "메인으로", onClick: onExit },
+    primaryAction: { label: t.again, onClick: onRestart },
+    secondaryAction: { label: t.home, onClick: onExit },
   };
 
   if (error === "notFound") {
-    return <BattleNoticePage step={1} title="방을 찾을 수 없어요" description="방이 지워졌거나 주소가 바뀌었어요." {...restartActions} />;
+    return <BattleNoticePage step={1} title={t.notFoundTitle} description={t.notFoundDescription} {...restartActions} />;
   }
   if (!room) {
-    return <BattleNoticePage step={1} title="방에 연결하고 있어요" loading />;
+    return <BattleNoticePage step={1} title={t.connecting} loading />;
   }
 
   switch (room.status) {
@@ -178,8 +181,8 @@ const BattleRoomFlow = ({ session, initialRoom, onRestart, onExit }: BattleRoomF
       return (
         <BattleNoticePage
           step={4}
-          title="AI가 채점하고 있어요"
-          description={`주제 "${room.topic}"에 얼마나 잘 맞는지 두 그림을 같은 기준으로 보고 있어요.`}
+          title={t.judgingTitle}
+          description={t.judgingDescription(m.battle.topics[room.topic ?? ""] ?? room.topic ?? "")}
           loading
         />
       );
@@ -200,8 +203,8 @@ const BattleRoomFlow = ({ session, initialRoom, onRestart, onExit }: BattleRoomF
       return (
         <BattleNoticePage
           step={4}
-          title="채점하지 못했어요"
-          description="AI 채점에 여러 번 실패했어요. 다시 대결해주세요."
+          title={t.failedTitle}
+          description={t.failedDescription}
           {...restartActions}
         />
       );
@@ -209,13 +212,13 @@ const BattleRoomFlow = ({ session, initialRoom, onRestart, onExit }: BattleRoomF
       return (
         <BattleNoticePage
           step={1}
-          title="방이 닫혔어요"
-          description="방장이 나갔거나 기다리는 시간이 지났어요."
+          title={t.cancelledTitle}
+          description={t.cancelledDescription}
           {...restartActions}
         />
       );
   }
-  return <BattleNoticePage step={1} title="방에 연결하고 있어요" loading />;
+  return <BattleNoticePage step={1} title={t.connecting} loading />;
 };
 
 /** 같이 하기 전체 흐름. 방에 들어가기 전에는 로비를, 들어간 뒤에는 방 상태에 맞는 화면을 보여줌 */

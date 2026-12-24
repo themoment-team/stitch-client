@@ -1,5 +1,6 @@
 import { createPortal } from "react-dom";
 import { LABEL_DRAWING_SIZE, LABEL_QR_SIZE, LABEL_SHEET, PAPER_SIZE } from "@/constants";
+import { useMessages } from "@/i18n";
 import type { LabelLayout } from "@/types";
 import { getLabelPositions } from "@/utils";
 
@@ -20,6 +21,7 @@ const { labelWidth, labelHeight } = LABEL_SHEET;
  * 화면 내용과 상관없이 늘 같은 위치에 찍히도록 body 바로 아래에 그리고, 인쇄할 때 나머지를 globals.css에서 아예 뺌
  */
 const LabelSheet = ({ drawingImage, qrCode, layout }: LabelSheetProps) => {
+  const m = useMessages();
   const positions = getLabelPositions(layout);
 
   return createPortal(
@@ -44,7 +46,7 @@ const LabelSheet = ({ drawingImage, qrCode, layout }: LabelSheetProps) => {
               />
               <div className="flex flex-col items-center gap-[0.5mm] text-center text-ink">
                 <span className="text-[7pt] leading-none font-black">Stitch</span>
-                <span className="text-[5pt] leading-tight font-medium">QR 코드를 찍으면 내 그림을 저장할 수 있어요</span>
+                <span className="text-[5pt] leading-tight font-medium">{m.print.labelQr}</span>
               </div>
             </div>
           ) : (

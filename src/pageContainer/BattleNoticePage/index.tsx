@@ -1,5 +1,6 @@
 import { StepCard, StepHeader } from "@/components";
-import { BATTLE_STEPS, PRIMARY_BUTTON_STYLES, SECONDARY_BUTTON_STYLES } from "@/constants";
+import { PRIMARY_BUTTON_STYLES, SECONDARY_BUTTON_STYLES } from "@/constants";
+import { useMessages } from "@/i18n";
 
 interface NoticeAction {
   label: string;
@@ -26,10 +27,11 @@ const BattleNoticePage = ({
   primaryAction,
   secondaryAction,
 }: BattleNoticePageProps) => {
+  const m = useMessages();
   return (
     // 5단계 표시가 들어가도록 넓은 카드를 씀
     <StepCard size="wide">
-      <StepHeader current={step} steps={BATTLE_STEPS} title={title} />
+      <StepHeader current={step} steps={m.battle.steps} title={title} />
 
       {loading && (
         <div role="status" aria-label={title} className="grid grid-cols-3 gap-2">

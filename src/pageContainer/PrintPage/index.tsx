@@ -4,6 +4,7 @@ import { RateLimitError, saveDrawing } from "@/apis";
 import { Icon, LabelLayoutPanel, LabelSheet, PixelPreview, StepCard, StepHeader } from "@/components";
 import { getStepNumber, PRIMARY_BUTTON_STYLES, SECONDARY_BUTTON_STYLES } from "@/constants";
 import { useLabelLayout } from "@/hooks";
+import { useMessages } from "@/i18n";
 import { type Drawing, STEP } from "@/types";
 import { drawingToPngDataUrl } from "@/utils";
 
@@ -34,6 +35,7 @@ const cardStyles =
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "") || undefined;
 
 const PrintPage = ({ drawing, savedId, onSaved, onBack, onRestart }: PrintPageProps) => {
+  const m = useMessages();
   const [id, setId] = useState(savedId);
   const [status, setStatus] = useState<SaveStatus>(savedId ? "saved" : "saving");
   const [qrCode, setQRCode] = useState<string | null>(null);
@@ -101,8 +103,8 @@ const PrintPage = ({ drawing, savedId, onSaved, onBack, onRestart }: PrintPagePr
       <StepCard size="wide">
         <StepHeader
           current={getStepNumber(STEP.PRINT)}
-          title="스티커가 완성됐어요"
-          description="인쇄물의 QR 코드를 찍으면 그림을 휴대폰에 저장할 수 있어요."
+          title={m.print.title}
+          description={m.print.description}
           onBack={onBack}
           backDisabled={status === "saving"}
         />
@@ -110,18 +112,18 @@ const PrintPage = ({ drawing, savedId, onSaved, onBack, onRestart }: PrintPagePr
         {/* 3단계 비교 카드와 같은 크기·모양으로 그림과 QR 코드를 나란히 보여줌 */}
         <div className="grid w-full max-w-3xl grid-cols-2 gap-4 sm:gap-6">
           <div className={cardStyles}>
-            <span className="truncate px-1 text-sm font-semibold text-muted">완성한 그림</span>
-            <PixelPreview drawing={drawing} label="완성한 그림" />
+            <span className="truncate px-1 text-sm font-semibold text-muted">{m.print.finished}</span>
+            <PixelPreview drawing={drawing} label={m.print.finished} />
           </div>
 
           <div className={cardStyles}>
-            <span className="truncate px-1 text-sm font-semibold text-muted">다운로드 QR 코드</span>
+            <span className="truncate px-1 text-sm font-semibold text-muted">{m.print.qrTitle}</span>
             <div className="flex aspect-square w-full items-center justify-center rounded-2xl bg-white p-3 sm:p-5">
               {qrCode ? (
                 // eslint-disable-next-line @next/next/no-img-element -- 브라우저에서 만든 data URL이라 최적화 대상이 아님
                 <img
                   src={qrCode}
-                  alt="그림 다운로드 QR 코드"
+                  alt={m.print.qrAlt}
                   className="size-full [image-rendering:pixelated] motion-safe:animate-pop"
                 />
               ) : (
@@ -129,7 +131,7 @@ const PrintPage = ({ drawing, savedId, onSaved, onBack, onRestart }: PrintPagePr
                   role={status === "saving" ? "status" : undefined}
                   className="px-2 text-center text-xs font-medium text-subtle sm:text-sm"
                 >
-                  {status === "saving" ? "QR 코드를 만드는 중이에요" : "QR 코드를 만들지 못했어요"}
+                  {status === "saving" ? m.print.qrSaving : m.print.qrFailed}
                 </span>
               )}
             </div>
@@ -140,12 +142,12 @@ const PrintPage = ({ drawing, savedId, onSaved, onBack, onRestart }: PrintPagePr
           <div className="flex flex-wrap justify-center gap-3">
             <button type="button" onClick={() => window.print()} disabled={!canPrint} className={PRIMARY_BUTTON_STYLES}>
               <Icon name="printer" className="size-4" />
-              인쇄하기
+              {m.print.print}
             </button>
             {canRetry && (
               <button type="button" onClick={handleRetry} className={SECONDARY_BUTTON_STYLES}>
                 <Icon name="reset" className="size-4" />
-                다시 시도
+                {m.print.retry}
               </button>
             )}
             <button
@@ -154,22 +156,22 @@ const PrintPage = ({ drawing, savedId, onSaved, onBack, onRestart }: PrintPagePr
               disabled={status === "saving"}
               className={SECONDARY_BUTTON_STYLES}
             >
-              처음으로
+              {m.print.home}
             </button>
           </div>
           {status === "saveError" && (
             <p className="text-xs font-medium text-danger" role="alert">
-              그림을 저장하지 못했어요. 다시 시도해주세요.
+              {m.print.saveError}
             </p>
           )}
           {status === "qrError" && (
             <p className="text-xs font-medium text-danger" role="alert">
-              QR 코드를 만들지 못했어요. 다시 시도해주세요.
+              {m.print.qrError}
             </p>
           )}
           {status === "limit" && (
             <p className="text-xs font-medium text-danger" role="alert">
-              오늘 저장할 수 있는 횟수가 모두 찼어요. 내일 다시 이용해주세요.
+              {m.print.dailyLimit}
             </p>
           )}
         </div>

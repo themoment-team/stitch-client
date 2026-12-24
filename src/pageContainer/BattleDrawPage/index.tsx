@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { ColorPalette, Icon, PixelCanvas, StepCard, StepHeader, Timer, ToolButton } from "@/components";
-import { BATTLE_STEPS, BATTLE_TOPIC_REVEAL_SECONDS, PALETTE, PRIMARY_BUTTON_STYLES } from "@/constants";
+import { BATTLE_TOPIC_REVEAL_SECONDS, PALETTE, PRIMARY_BUTTON_STYLES } from "@/constants";
 import { useCountdown, useDrawingHistory } from "@/hooks";
+import { type Messages, useMessages } from "@/i18n";
 import { type Drawing, DRAW_TOOL, type DrawTool, type Pixels, type ShapeTool } from "@/types";
 import { type Cell, getEllipseCells, getLineCells, getRectCells, isEmptyPixels } from "@/utils";
 
@@ -35,13 +36,17 @@ const SHAPE_CELLS: Record<ShapeTool, (from: Cell, to: Cell) => Cell[]> = {
 const isShapeTool = (tool: DrawTool): tool is ShapeTool => tool in SHAPE_CELLS;
 
 /** 대결에서도 혼자 그리기와 같은 도구를 씀. 공정하도록 AI 도안·이미지 가져오기는 뺌 */
-const TOOLS: { tool: DrawTool; label: string; icon: "pen" | "eraser" | "fill" | "line" | "square" | "circle" }[] = [
-  { tool: DRAW_TOOL.PEN, label: "펜", icon: "pen" },
-  { tool: DRAW_TOOL.ERASER, label: "지우개", icon: "eraser" },
-  { tool: DRAW_TOOL.FILL, label: "채우기", icon: "fill" },
-  { tool: DRAW_TOOL.LINE, label: "직선", icon: "line" },
-  { tool: DRAW_TOOL.RECT, label: "사각형", icon: "square" },
-  { tool: DRAW_TOOL.ELLIPSE, label: "원", icon: "circle" },
+const TOOLS: {
+  tool: DrawTool;
+  label: keyof Messages["tools"];
+  icon: "pen" | "eraser" | "fill" | "line" | "square" | "circle";
+}[] = [
+  { tool: DRAW_TOOL.PEN, label: "pen", icon: "pen" },
+  { tool: DRAW_TOOL.ERASER, label: "eraser", icon: "eraser" },
+  { tool: DRAW_TOOL.FILL, label: "fill", icon: "fill" },
+  { tool: DRAW_TOOL.LINE, label: "line", icon: "line" },
+  { tool: DRAW_TOOL.RECT, label: "rect", icon: "square" },
+  { tool: DRAW_TOOL.ELLIPSE, label: "ellipse", icon: "circle" },
 ];
 
 /**
@@ -59,6 +64,9 @@ const BattleDrawPage = ({
   onDrawingChange,
   onSubmit,
 }: BattleDrawPageProps) => {
+  const m = useMessages();
+  const t = m.battle.draw;
+  const topicLabel = m.battle.topics[topic] ?? topic;
   const { drawing, canUndo, startStroke, paint, drawShape, endStroke, fill, undo, reset } =
     useDrawingHistory(initialDrawing);
   const { remaining: secondsToStart, isOver: isStarted } = useCountdown(startsAt, BATTLE_TOPIC_REVEAL_SECONDS);
@@ -90,24 +98,22 @@ const BattleDrawPage = ({
   };
 
   const statusMessage = (() => {
-    if (submitStatus === "late") return { text: "제출 시간이 지나 그림이 전달되지 않았어요. 결과를 기다려주세요.", danger: true };
-    if (submitStatus === "error") return { text: "그림을 제출하지 못했어요. 다시 제출해주세요.", danger: true };
-    if (isSubmitting) return { text: "그림을 제출하고 있어요.", danger: false };
+    if (submitStatus === "late") return { text: t.late, danger: true };
+    if (submitStatus === "error") return { text: t.submitError, danger: true };
+    if (isSubmitting) return { text: t.submitting, danger: false };
     if (isSubmitted) {
-      return isOpponentSubmitted
-        ? { text: "두 그림이 모두 제출됐어요. 곧 AI 채점이 시작돼요.", danger: false }
-        : { text: "제출했어요. 상대가 끝내기를 기다리고 있어요.", danger: false };
+      return isOpponentSubmitted ? { text: t.bothSubmitted, danger: false } : { text: t.waitingOpponent, danger: false };
     }
-    if (!isStarted) return { text: `${secondsToStart}초 뒤에 그리기가 시작돼요.`, danger: false };
-    return { text: isOpponentSubmitted ? "상대는 벌써 제출했어요!" : "상대도 그리고 있어요.", danger: false };
+    if (!isStarted) return { text: t.startCountdown(secondsToStart), danger: false };
+    return { text: isOpponentSubmitted ? t.opponentSubmitted : t.opponentDrawing, danger: false };
   })();
 
   return (
     <StepCard size="wide">
       <StepHeader
         current={isStarted ? 3 : 2}
-        steps={BATTLE_STEPS}
-        title={`주제: ${topic}`}
+        steps={m.battle.steps}
+        title={t.title(topicLabel)}
         aside={<Timer remaining={remaining} paused={!isStarted} />}
       />
 
@@ -130,10 +136,10 @@ const BattleDrawPage = ({
             {/* 2단계: 두 사람에게 같은 순간에 같은 주제를 보여주고, 시작 시각이 되면 걷힘 */}
             {!isStarted && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-3xl bg-background/85 p-6 text-center backdrop-blur-[2px]">
-                <span className="text-sm font-semibold text-muted sm:text-base">이번 주제는</span>
-                <strong className="text-4xl font-black text-ink motion-safe:animate-pop sm:text-6xl">{topic}</strong>
+                <span className="text-sm font-semibold text-muted sm:text-base">{t.topicIntro}</span>
+                <strong className="text-4xl font-black text-ink motion-safe:animate-pop sm:text-6xl">{topicLabel}</strong>
                 <span className="text-sm font-medium text-muted tabular-nums sm:text-base" role="timer">
-                  {secondsToStart}초 뒤 시작
+                  {t.startsIn(secondsToStart)}
                 </span>
               </div>
             )}
@@ -145,12 +151,12 @@ const BattleDrawPage = ({
 
         <aside className="mx-auto flex w-full max-w-[34rem] flex-col gap-6 text-left">
           <fieldset className="flex flex-col gap-3">
-            <legend className="mb-3 text-sm font-semibold text-muted">도구</legend>
+            <legend className="mb-3 text-sm font-semibold text-muted">{m.common.tools}</legend>
             <div className="grid grid-cols-3 gap-3">
               {TOOLS.map(({ tool: value, label, icon }) => (
                 <ToolButton
                   key={value}
-                  label={label}
+                  label={m.tools[label]}
                   icon={icon}
                   onClick={() => setTool(value)}
                   active={tool === value}
@@ -159,14 +165,14 @@ const BattleDrawPage = ({
               ))}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <ToolButton label="되돌리기" icon="undo" onClick={undo} disabled={isLocked || !canUndo} />
-              <ToolButton label="초기화" icon="reset" onClick={reset} disabled={isLocked || isEmpty} />
+              <ToolButton label={m.common.undo} icon="undo" onClick={undo} disabled={isLocked || !canUndo} />
+              <ToolButton label={m.common.reset} icon="reset" onClick={reset} disabled={isLocked || isEmpty} />
             </div>
-            <p className="text-xs font-medium text-subtle">이미 칠한 칸은 지우개로 지운 뒤 다시 칠할 수 있어요</p>
+            <p className="text-xs font-medium text-subtle">{m.common.eraserHint}</p>
           </fieldset>
 
           <fieldset className="flex flex-col gap-3">
-            <legend className="mb-3 text-sm font-semibold text-muted">색상</legend>
+            <legend className="mb-3 text-sm font-semibold text-muted">{m.common.colors}</legend>
             <ColorPalette
               value={color}
               onChange={handleColorChange}
@@ -176,7 +182,7 @@ const BattleDrawPage = ({
           </fieldset>
 
           <p className="text-xs text-subtle">
-            시간이 끝나면 그리던 그림이 자동으로 제출돼요. 다 그렸다면 먼저 제출해도 돼요. 제출한 뒤에는 고칠 수 없어요.
+            {t.autoSubmitHint}
           </p>
         </aside>
       </div>
@@ -184,7 +190,7 @@ const BattleDrawPage = ({
       {submitStatus === "error" ? (
         <button type="button" onClick={() => onSubmit(drawing.pixels)} className={`${PRIMARY_BUTTON_STYLES} min-w-32`}>
           <Icon name="reset" className="size-4" />
-          다시 제출하기
+          {t.resubmit}
         </button>
       ) : (
         <button
@@ -193,7 +199,7 @@ const BattleDrawPage = ({
           disabled={isLocked || isEmpty}
           className={`${PRIMARY_BUTTON_STYLES} min-w-32`}
         >
-          {isSubmitted ? "제출 완료" : isSubmitting ? "제출하는 중" : "제출하기"}
+          {isSubmitted ? t.submitted : isSubmitting ? t.submittingButton : t.submit}
         </button>
       )}
     </StepCard>
