@@ -1,7 +1,7 @@
 import QRCode from "qrcode";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RateLimitError, saveDrawing } from "@/apis";
-import { Icon, LabelLayoutPanel, LabelSheet, PixelPreview, StepCard, StepHeader } from "@/components";
+import { Icon, LabelLayoutPanel, LabelSheet, NoticeCard, PixelPreview, StepCard, StepHeader } from "@/components";
 import { getStepNumber, PRIMARY_BUTTON_STYLES, SECONDARY_BUTTON_STYLES } from "@/constants";
 import { useLabelLayout } from "@/hooks";
 import { useMessages } from "@/i18n";
@@ -175,6 +175,8 @@ const PrintPage = ({ drawing, savedId, onSaved, onBack, onRestart }: PrintPagePr
             </p>
           )}
         </div>
+
+        <NoticeCard />
 
         {isCalibrating && <LabelLayoutPanel layout={layout} onChange={updateLayout} onReset={resetLayout} />}
       </StepCard>
